@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasTable('dental_records') || Schema::hasColumn('dental_records', 'tenant_id')) {
+            return;
+        }
+
         Schema::table('dental_records', function (Blueprint $table) {
             $table->foreignId('tenant_id')
                 ->after('id')
@@ -48,26 +52,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::table('dental_records', function (Blueprint $table) {
-            $table->dropIndex(['tenant_id', 'patient_id']);
-            $table->dropIndex(['tenant_id', 'doctor_id']);
-            $table->dropIndex(['tenant_id', 'examined_at']);
-
-            $table->dropConstrainedForeignId('created_by');
-            $table->dropConstrainedForeignId('appointment_id');
-            $table->dropConstrainedForeignId('doctor_id');
-            $table->dropConstrainedForeignId('patient_id');
-            $table->dropConstrainedForeignId('tenant_id');
-
-            $table->dropColumn([
-                'examined_at',
-                'chief_complaint',
-                'diagnosis',
-                'treatment',
-                'prescription',
-                'clinical_notes',
-                'next_visit_at',
-            ]);
-        });
+        // Columns are managed by create_dental_records_table on fresh installs.
     }
 };

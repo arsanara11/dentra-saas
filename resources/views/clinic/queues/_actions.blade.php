@@ -39,7 +39,38 @@
 
     $ticketPatientName = trim(($queue->patient->first_name ?? '') . ' ' . ($queue->patient->last_name ?? ''));
     $ticketContext = 'Ticket ' . $queue->ticket_number . ($ticketPatientName !== '' ? ' (' . $ticketPatientName . ')' : '');
+
+    $activeTenantForActions = app(\App\Support\TenantContext::class)->get();
+    $actorUser = auth()->user();
+    $canCreateRecord = $actorUser && $actorUser->hasPermission('dental_records.create', $activeTenantForActions);
+    $canUpdateRecord = $actorUser && $actorUser->hasPermission('dental_records.update', $activeTenantForActions);
+    $canViewRecord = $actorUser && $actorUser->hasPermission('dental_records.view', $activeTenantForActions);
 @endphp
+
+@if ($queue->dentalRecord)
+    @if ($canUpdateRecord && $queue->dentalRecord->isInProgress())
+        <a
+            href="{{ route('clinic.dental-records.edit', $queue->dentalRecord) }}"
+            class="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[12px] bg-dentra-pale px-3.5 py-2 text-xs font-semibold text-dentra-blueDark transition-colors hover:bg-[#DCEEFF]"
+        >
+            Open Record
+        </a>
+    @elseif ($canViewRecord)
+        <a
+            href="{{ route('clinic.dental-records.show', $queue->dentalRecord) }}"
+            class="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink transition-colors hover:bg-dentra-subtle"
+        >
+            View Record
+        </a>
+    @endif
+@elseif ($queue->status === \App\Models\Queue::STATUS_SERVING && $canCreateRecord)
+    <a
+        href="{{ route('clinic.dental-records.create', ['queue_id' => $queue->id]) }}"
+        class="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[12px] bg-dentra-blue px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-dentra-blueDark"
+    >
+        Write Record
+    </a>
+@endif
 
 @forelse ($availableActions as $action)
     @php

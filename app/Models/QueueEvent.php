@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ use LogicException;
  */
 class QueueEvent extends Model
 {
+    use BelongsToTenant;
     public const TYPE_CREATED = 'created';
     public const TYPE_CALLED = 'called';
     public const TYPE_RECALLED = 'recalled';

@@ -1,9 +1,9 @@
-<x-guest-layout title="Create account">
+<x-guest-layout title="Create clinic workspace">
     <div class="mb-6">
-        <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-dentra-blue">Clinic Portal</p>
-        <h1 class="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-dentra-ink">Create account</h1>
+        <p class="text-[11px] font-bold uppercase tracking-[0.18em] text-dentra-blue">Clinic Onboarding</p>
+        <h1 class="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-dentra-ink">Create your clinic workspace</h1>
         <p class="mt-1 text-sm text-dentra-secondary">
-            Register a new DENTRA staff account. Clinic workspace access requires assignment by your clinic owner or administrator.
+            Register as the clinic owner. DENTRA provisions your isolated workspace, main branch, and owner access automatically.
         </p>
     </div>
 
@@ -11,7 +11,58 @@
         @csrf
 
         <div>
-            <x-input-label for="name" :value="__('Full name')" />
+            <x-input-label for="clinic_name" :value="__('Clinic name')" />
+            <x-text-input
+                id="clinic_name"
+                class="mt-1.5"
+                type="text"
+                name="clinic_name"
+                :value="old('clinic_name')"
+                placeholder="e.g. Bright Smile Dental Studio"
+                required
+                autofocus
+                aria-invalid="{{ $errors->has('clinic_name') ? 'true' : 'false' }}"
+                aria-describedby="{{ $errors->has('clinic_name') ? 'register-clinic-error' : '' }}"
+            />
+            <x-input-error id="register-clinic-error" :messages="$errors->get('clinic_name')" class="mt-1.5" />
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+                <x-input-label for="timezone" :value="__('Clinic timezone')" />
+                <select id="timezone" name="timezone" class="dentra-select mt-1.5">
+                    @foreach ([
+                        'Asia/Jakarta' => 'WIB (Asia/Jakarta)',
+                        'Asia/Makassar' => 'WITA (Asia/Makassar)',
+                        'Asia/Jayapura' => 'WIT (Asia/Jayapura)',
+                        'Asia/Singapore' => 'Singapore (SGT)',
+                        'Asia/Kuala_Lumpur' => 'Malaysia (MYT)',
+                        'UTC' => 'UTC',
+                    ] as $tzValue => $tzLabel)
+                        <option value="{{ $tzValue }}" @selected(old('timezone', 'Asia/Jakarta') === $tzValue)>{{ $tzLabel }}</option>
+                    @endforeach
+                </select>
+                <x-input-error :messages="$errors->get('timezone')" class="mt-1.5" />
+            </div>
+
+            <div>
+                <x-input-label for="currency" :value="__('Currency')" />
+                <select id="currency" name="currency" class="dentra-select mt-1.5">
+                    @foreach ([
+                        'IDR' => 'IDR (Rp)',
+                        'USD' => 'USD ($)',
+                        'SGD' => 'SGD (S$)',
+                        'MYR' => 'MYR (RM)',
+                    ] as $curCode => $curLabel)
+                        <option value="{{ $curCode }}" @selected(old('currency', 'IDR') === $curCode)>{{ $curLabel }}</option>
+                    @endforeach
+                </select>
+                <x-input-error :messages="$errors->get('currency')" class="mt-1.5" />
+            </div>
+        </div>
+
+        <div class="border-t border-dentra-border pt-3">
+            <x-input-label for="name" :value="__('Owner full name')" />
             <x-text-input
                 id="name"
                 class="mt-1.5"
@@ -19,7 +70,6 @@
                 name="name"
                 :value="old('name')"
                 required
-                autofocus
                 autocomplete="name"
                 aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"
                 aria-describedby="{{ $errors->has('name') ? 'register-name-error' : '' }}"
@@ -28,7 +78,7 @@
         </div>
 
         <div>
-            <x-input-label for="email" :value="__('Email address')" />
+            <x-input-label for="email" :value="__('Work email address')" />
             <x-text-input
                 id="email"
                 class="mt-1.5"
@@ -82,7 +132,7 @@
             </a>
 
             <x-primary-button>
-                {{ __('Create account') }}
+                {{ __('Create clinic workspace') }}
             </x-primary-button>
         </div>
     </form>

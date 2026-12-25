@@ -74,6 +74,7 @@ class DentraDemoSeeder extends Seeder
             [
                 'name' => 'DENTRA Admin',
                 'password' => Hash::make('password'),
+                'email_verified_at' => now(),
             ]
         );
 

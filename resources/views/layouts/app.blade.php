@@ -4,6 +4,7 @@
     $user = auth()->user();
     $activeTenant = app(\App\Support\TenantContext::class)->get();
     $activeRole = $user ? $user->roleForTenant($activeTenant) : null;
+    $userTenants = $user ? $user->activeTenants()->get(['tenants.id', 'tenants.name']) : collect();
     $userInitial = mb_strtoupper(mb_substr($user->name ?? 'D', 0, 1));
 
     $navItems = [
@@ -56,6 +57,27 @@
             'permission' => 'dental_records.view',
             'icon' => 'records',
         ],
+        [
+            'label' => 'Billing & Invoices',
+            'route' => 'clinic.invoices.index',
+            'active' => request()->routeIs('clinic.invoices.*'),
+            'permission' => 'billing.view',
+            'icon' => 'billing',
+        ],
+        [
+            'label' => 'Branches',
+            'route' => 'clinic.branches.index',
+            'active' => request()->routeIs('clinic.branches.*'),
+            'permission' => 'branches.view',
+            'icon' => 'branches',
+        ],
+        [
+            'label' => 'Staff & Roles',
+            'route' => 'clinic.staff.index',
+            'active' => request()->routeIs('clinic.staff.*'),
+            'permission' => 'staff.view',
+            'icon' => 'staff',
+        ],
     ];
 @endphp
 
@@ -105,22 +127,22 @@
         >
             <a
                 href="{{ route('dashboard') }}"
-                class="mb-9 flex flex-col items-center rounded-2xl px-2 py-1 transition-transform duration-150 hover:scale-[1.02]"
+                class="mb-5 flex flex-col items-center rounded-2xl px-2 py-1 transition-transform duration-150 hover:scale-[1.02]"
             >
                 <span class="flex h-11 w-11 items-center justify-center rounded-[15px] bg-dentra-pale text-dentra-blue">
                     <x-application-logo class="h-6 w-6" />
                 </span>
-                <span class="mt-2 text-[9px] font-bold tracking-[0.25em] text-[#566176]">DENTRA</span>
+                <span class="mt-1.5 text-[9px] font-bold tracking-[0.25em] text-[#566176]">DENTRA</span>
             </a>
 
-            <nav class="flex flex-1 flex-col items-center gap-2.5" aria-label="Main menu">
+            <nav class="flex flex-1 flex-col items-center gap-1.5" aria-label="Main menu">
                 @foreach ($navItems as $item)
                     @if ($item['permission'] === null || ($user && $user->hasPermission($item['permission'], $activeTenant)))
                         <a
                             href="{{ route($item['route']) }}"
                             @if ($item['active']) aria-current="page" @endif
                             aria-label="{{ $item['label'] }}"
-                            class="group relative flex h-12 w-12 items-center justify-center rounded-[17px] transition-all duration-200 {{ $item['active']
+                            class="group relative flex h-10 w-10 items-center justify-center rounded-[14px] transition-all duration-200 {{ $item['active']
                                 ? 'bg-dentra-pale text-dentra-blue shadow-sm'
                                 : 'text-[#8995A8] hover:bg-[#F2F7FD] hover:text-dentra-blue' }}"
                         >
@@ -167,11 +189,28 @@
                                         <path stroke-linecap="round" d="M8 9h8M8 13h8M8 17h5" />
                                     </svg>
                                     @break
+                                @case('billing')
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 4h14v16l-2.5-1.5L14 20l-2-1.5L10 20l-2.5-1.5L5 20V4Z" />
+                                        <path stroke-linecap="round" d="M8.5 9h7M8.5 13h4.5" />
+                                    </svg>
+                                    @break
+                                @case('branches')
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14M10 9h1M13 9h1M10 13h1M13 13h1M10 20v-3h4v3" />
+                                    </svg>
+                                    @break
+                                @case('staff')
+                                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 5 6v5.5c0 4.2 3 7.8 7 9.5 4-1.7 7-5.3 7-9.5V6l-7-3Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="m9.5 12 1.8 1.8 3.4-3.6" />
+                                    </svg>
+                                    @break
                             @endswitch
 
                             <span
                                 aria-hidden="true"
-                                class="pointer-events-none absolute left-[62px] z-50 whitespace-nowrap rounded-xl bg-dentra-navy px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-soft transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                                class="pointer-events-none absolute left-[54px] z-50 whitespace-nowrap rounded-xl bg-dentra-navy px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-soft transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                             >
                                 {{ $item['label'] }}
                             </span>
@@ -181,12 +220,12 @@
             </nav>
 
             {{-- Bottom Real Account Actions (Profile & Logout) --}}
-            <div class="flex flex-col items-center gap-2 pt-3">
+            <div class="flex flex-col items-center gap-1.5 pt-2">
                 <a
                     href="{{ route('profile.edit') }}"
                     @if (request()->routeIs('profile.*')) aria-current="page" @endif
                     aria-label="Profile settings"
-                    class="group relative flex h-12 w-12 items-center justify-center rounded-[17px] transition-all duration-200 {{ request()->routeIs('profile.*')
+                    class="group relative flex h-10 w-10 items-center justify-center rounded-[14px] transition-all duration-200 {{ request()->routeIs('profile.*')
                         ? 'bg-dentra-pale text-dentra-blue'
                         : 'text-[#8995A8] hover:bg-[#F2F7FD] hover:text-dentra-blue' }}"
                 >
@@ -196,7 +235,7 @@
                     </svg>
                     <span
                         aria-hidden="true"
-                        class="pointer-events-none absolute left-[62px] z-50 whitespace-nowrap rounded-xl bg-dentra-navy px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-soft transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                        class="pointer-events-none absolute left-[54px] z-50 whitespace-nowrap rounded-xl bg-dentra-navy px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-soft transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                     >
                         Profile
                     </span>
@@ -207,14 +246,14 @@
                     <button
                         type="submit"
                         aria-label="Log out"
-                        class="group relative flex h-12 w-12 items-center justify-center rounded-[17px] text-[#8995A8] transition-all duration-200 hover:bg-dentra-dangerSoft hover:text-dentra-dangerHover"
+                        class="group relative flex h-10 w-10 items-center justify-center rounded-[14px] text-[#8995A8] transition-all duration-200 hover:bg-dentra-dangerSoft hover:text-dentra-dangerHover"
                     >
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M11 12h9m0 0-3-3m3 3-3 3" />
                         </svg>
                         <span
                             aria-hidden="true"
-                            class="pointer-events-none absolute left-[62px] z-50 whitespace-nowrap rounded-xl bg-dentra-navy px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-soft transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+                            class="pointer-events-none absolute left-[54px] z-50 whitespace-nowrap rounded-xl bg-dentra-navy px-3 py-1.5 text-xs font-medium text-white opacity-0 shadow-soft transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
                         >
                             Log Out
                         </span>
@@ -280,6 +319,24 @@
                         <p class="truncate text-sm font-semibold text-dentra-ink">{{ $activeTenant->name }}</p>
                         @if ($activeRole)
                             <p class="mt-0.5 text-xs font-medium text-dentra-blueDark">{{ $activeRole->name }}</p>
+                        @endif
+                        @if ($userTenants->count() > 1)
+                            <form method="POST" action="{{ route('clinic.switch') }}" class="mt-2.5">
+                                @csrf
+                                <label for="mobile-clinic-switch" class="sr-only">Switch clinic</label>
+                                <select
+                                    id="mobile-clinic-switch"
+                                    name="tenant_id"
+                                    onchange="this.form.submit()"
+                                    class="dentra-select h-10 text-xs"
+                                >
+                                    @foreach ($userTenants as $clinicOption)
+                                        <option value="{{ $clinicOption->id }}" @selected($clinicOption->id === $activeTenant->id)>
+                                            {{ $clinicOption->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </form>
                         @endif
                     </div>
                 @endif
@@ -350,10 +407,58 @@
 
                     @if ($activeTenant)
                         <div class="hidden min-w-0 items-center gap-2.5 lg:flex">
-                            <span class="inline-flex items-center gap-2 rounded-2xl border border-dentra-border bg-dentra-subtle px-3.5 py-1.5 text-sm font-semibold text-dentra-ink">
-                                <span class="h-2 w-2 rounded-full bg-[#2E9E63]" aria-hidden="true"></span>
-                                <span class="max-w-[260px] truncate">{{ $activeTenant->name }}</span>
-                            </span>
+                            @if ($userTenants->count() > 1)
+                                <div
+                                    x-data="{ clinicMenuOpen: false }"
+                                    x-on:keydown.escape.window="clinicMenuOpen = false"
+                                    x-on:click.outside="clinicMenuOpen = false"
+                                    class="relative"
+                                >
+                                    <button
+                                        type="button"
+                                        x-on:click="clinicMenuOpen = !clinicMenuOpen"
+                                        :aria-expanded="clinicMenuOpen.toString()"
+                                        aria-haspopup="menu"
+                                        class="inline-flex min-h-[40px] items-center gap-2 rounded-2xl border border-dentra-border bg-dentra-subtle px-3.5 py-1.5 text-sm font-semibold text-dentra-ink transition-colors hover:bg-dentra-pale/60"
+                                    >
+                                        <span class="h-2 w-2 rounded-full bg-[#2E9E63]" aria-hidden="true"></span>
+                                        <span class="max-w-[240px] truncate">{{ $activeTenant->name }}</span>
+                                        <svg class="h-4 w-4 text-dentra-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                                        </svg>
+                                    </button>
+                                    <div
+                                        x-show="clinicMenuOpen"
+                                        x-cloak
+                                        role="menu"
+                                        class="absolute left-0 mt-2 w-64 rounded-[20px] border border-dentra-border bg-white p-2 shadow-soft"
+                                    >
+                                        <p class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-dentra-muted">Switch clinic</p>
+                                        @foreach ($userTenants as $clinicOption)
+                                            <form method="POST" action="{{ route('clinic.switch') }}">
+                                                @csrf
+                                                <input type="hidden" name="tenant_id" value="{{ $clinicOption->id }}">
+                                                <button
+                                                    type="submit"
+                                                    role="menuitem"
+                                                    class="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors {{ $clinicOption->id === $activeTenant->id ? 'bg-dentra-pale font-semibold text-dentra-blueDark' : 'text-dentra-ink hover:bg-dentra-subtle' }}"
+                                                >
+                                                    <span class="truncate">{{ $clinicOption->name }}</span>
+                                                    @if ($clinicOption->id === $activeTenant->id)
+                                                        <span class="h-2 w-2 shrink-0 rounded-full bg-dentra-blue" aria-hidden="true"></span>
+                                                    @endif
+                                                </button>
+                                            </form>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @else
+                                <span class="inline-flex items-center gap-2 rounded-2xl border border-dentra-border bg-dentra-subtle px-3.5 py-1.5 text-sm font-semibold text-dentra-ink">
+                                    <span class="h-2 w-2 rounded-full bg-[#2E9E63]" aria-hidden="true"></span>
+                                    <span class="max-w-[260px] truncate">{{ $activeTenant->name }}</span>
+                                </span>
+                            @endif
+
                             @if ($activeRole)
                                 <span class="rounded-xl bg-dentra-pale px-3 py-1 text-xs font-semibold text-dentra-blueDark">
                                     {{ $activeRole->name }}

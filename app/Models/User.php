@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\TenantContext;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,7 +10,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
@@ -66,6 +66,14 @@ class User extends Authenticatable
                 'is_active',
             ])
             ->withTimestamps();
+    }
+
+    public function activeTenants()
+    {
+        return $this->tenants()
+            ->where('tenants.status', 'active')
+            ->wherePivot('is_active', true)
+            ->orderBy('tenants.name');
     }
 
     /*

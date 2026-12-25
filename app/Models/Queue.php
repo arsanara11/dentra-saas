@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Queue extends Model
 {
-    use SoftDeletes;
+    use BelongsToTenant, SoftDeletes;
 
     /*
     |--------------------------------------------------------------------------
@@ -143,6 +145,11 @@ class Queue extends Model
         return $this->hasMany(QueueEvent::class)
             ->orderBy('created_at')
             ->orderBy('id');
+    }
+
+    public function dentalRecord(): HasOne
+    {
+        return $this->hasOne(DentalRecord::class)->latestOfMany();
     }
 
     /*

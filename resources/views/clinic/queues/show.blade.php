@@ -4,6 +4,9 @@
         $canUpdate = $user->hasPermission('queues.update', $tenant);
         $canViewPatient = $user->hasPermission('patients.view', $tenant);
         $canViewAppointment = $user->hasPermission('appointments.view', $tenant);
+        $canViewRecord = $user->hasPermission('dental_records.view', $tenant);
+        $canCreateRecord = $user->hasPermission('dental_records.create', $tenant);
+        $canUpdateRecord = $user->hasPermission('dental_records.update', $tenant);
 
         $timezone = $tenant->timezone ?: config('app.timezone');
         $nowClinic = \Carbon\Carbon::now($timezone);
@@ -120,7 +123,9 @@
             </div>
             <div class="dentra-card p-5">
                 <p class="text-xs font-medium text-dentra-muted">Call attempts</p>
-                <p class="mt-2 text-2xl font-bold text-dentra-ink tabular-nums">{{ (int) ($queue->call_attempts ?? 0) }}</p>
+                <p class="mt-2 text-2xl font-bold text-dentra-ink tabular-nums">
+                    {{ $queue->events->whereIn('event_type', ['called', 'recalled'])->count() }}
+                </p>
             </div>
             <div class="dentra-card p-5">
                 <p class="text-xs font-medium text-dentra-muted">Source</p>
@@ -170,6 +175,34 @@
                             </dd>
                         </div>
                     @endif
+                    @if ($queue->dentalRecord)
+                        <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                            <dt class="font-medium text-dentra-muted">Dental Record</dt>
+                            <dd class="font-medium text-dentra-ink sm:text-right">
+                                <div class="inline-flex flex-wrap items-center justify-end gap-2">
+                                    <x-status-badge :status="$queue->dentalRecord->status" />
+                                    @if ($canUpdateRecord && $queue->dentalRecord->isInProgress())
+                                        <a href="{{ route('clinic.dental-records.edit', $queue->dentalRecord) }}" class="font-semibold text-dentra-blueDark hover:underline">
+                                            Edit Record
+                                        </a>
+                                    @elseif ($canViewRecord)
+                                        <a href="{{ route('clinic.dental-records.show', $queue->dentalRecord) }}" class="font-semibold text-dentra-blueDark hover:underline">
+                                            View Record
+                                        </a>
+                                    @endif
+                                </div>
+                            </dd>
+                        </div>
+                    @elseif ($queue->status === \App\Models\Queue::STATUS_SERVING && $canCreateRecord)
+                        <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                            <dt class="font-medium text-dentra-muted">Dental Record</dt>
+                            <dd class="font-medium text-dentra-ink sm:text-right">
+                                <a href="{{ route('clinic.dental-records.create', ['queue_id' => $queue->id]) }}" class="font-semibold text-dentra-blueDark hover:underline">
+                                    Write Record →
+                                </a>
+                            </dd>
+                        </div>
+                    @endif
                     <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
                         <dt class="font-medium text-dentra-muted">Issued at</dt>
                         <dd class="font-medium text-dentra-ink tabular-nums sm:text-right">{{ $formatTime($queue->created_at) }}</dd>
@@ -213,9 +246,13 @@
                     <ol class="mt-5 space-y-3.5">
                         @foreach ($queue->events as $event)
                             @php
-                                $dotColor = $eventDots[$event->action] ?? 'bg-slate-500';
-                                $label = $eventLabels[$event->action] ?? ucfirst(str_replace('_', ' ', $event->action));
-                                $isBackfill = isset($event->meta['backfilled']) && $event->meta['backfilled'];
+                                $eventType = (string) ($event->event_type ?? '');
+                                $meta = is_array($event->metadata) ? $event->metadata : [];
+                                $dotColor = $eventDots[$eventType] ?? 'bg-slate-500';
+                                $label = $eventLabels[$eventType] ?? ucfirst(str_replace('_', ' ', $eventType));
+                                $isBackfill = ! empty($meta['backfilled']);
+                                $eventReason = $meta['reason'] ?? null;
+                                $recallNumber = $meta['recall_number'] ?? null;
                             @endphp
                             <li class="flex gap-3.5 rounded-[18px] border border-[#EEF3F8] bg-dentra-subtle p-4">
                                 <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full {{ $dotColor }}" aria-hidden="true"></span>
@@ -230,13 +267,13 @@
                                             · {{ $event->from_status ? ucfirst(str_replace('_', ' ', $event->from_status)) : 'New' }}
                                             → {{ ucfirst(str_replace('_', ' ', $event->to_status ?? '')) }}
                                         @endif
-                                        @if (! empty($event->meta['attempt']))
-                                            · Attempt #{{ $event->meta['attempt'] }}
+                                        @if (! empty($recallNumber))
+                                            · Recall #{{ $recallNumber }}
                                         @endif
                                     </p>
-                                    @if ($event->reason)
+                                    @if (! empty($eventReason))
                                         <p class="mt-2 rounded-xl border border-dentra-border bg-white px-3 py-2 text-xs text-dentra-ink">
-                                            Reason: {{ $event->reason }}
+                                            Reason: {{ $eventReason }}
                                         </p>
                                     @endif
                                     @if ($isBackfill)

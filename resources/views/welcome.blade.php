@@ -90,7 +90,7 @@
                                 Daily operations for <span class="text-dentra-blue">small and mid-sized</span> dental clinics
                             </h1>
                             <p class="mt-5 max-w-2xl text-base leading-7 text-dentra-secondary">
-                                DENTRA connects patient registration, overlap-checked appointments, branch queue tickets, and permanent clinical dental records in one calm workspace with strict data isolation per clinic.
+                                DENTRA connects patient registration, overlap-checked appointments, branch queue tickets, FDI-coded clinical dental records, and invoicing in one calm workspace with strict tenant data isolation.
                             </p>
 
                             <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -99,13 +99,15 @@
                                         Open Clinic Dashboard
                                     </a>
                                 @else
-                                    <a href="{{ route('login') }}" class="dentra-btn-primary px-6">
+                                    @if (Route::has('register'))
+                                        <a href="{{ route('register') }}" class="dentra-btn-primary px-6">
+                                            Create Clinic Workspace
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('login') }}" class="dentra-btn-secondary px-6">
                                         Sign in to Clinic
                                     </a>
                                 @endauth
-                                <a href="#workflow" class="dentra-btn-secondary px-6">
-                                    See the daily flow
-                                </a>
                             </div>
                         </div>
 
@@ -170,10 +172,10 @@
                 <div class="max-w-2xl">
                     <p class="text-xs font-bold uppercase tracking-[0.18em] text-dentra-blue">Daily Workflow</p>
                     <h2 class="mt-2 text-2xl font-bold tracking-[-0.03em] text-dentra-ink sm:text-3xl">
-                        One connected desk from check-in to clinical record
+                        One connected desk from check-in to paid invoice
                     </h2>
                     <p class="mt-2.5 text-base leading-7 text-dentra-secondary">
-                        Every step passes clean clinic data forward so front desk staff and dentists never re-type the same visit.
+                        Every step passes clean clinic data forward so front desk staff, dentists, and finance never re-type the same visit.
                     </p>
                 </div>
 
@@ -182,35 +184,35 @@
                         <span class="inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-dentra-pale text-sm font-bold text-dentra-blueDark tabular-nums">1</span>
                         <h3 class="mt-4 text-base font-semibold text-dentra-ink">Register patients</h3>
                         <p class="mt-1.5 text-sm leading-6 text-dentra-secondary">
-                            Auto-assign numbers such as PAT-000006 and control active eligibility before queuing.
+                            Auto-assign numbers such as PAT-000006, store allergies, and manage active eligibility.
                         </p>
                     </li>
                     <li class="dentra-card p-5 transition-transform duration-150 hover:-translate-y-0.5">
                         <span class="inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-dentra-pale text-sm font-bold text-dentra-blueDark tabular-nums">2</span>
-                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Book appointments</h3>
+                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Book & check in</h3>
                         <p class="mt-1.5 text-sm leading-6 text-dentra-secondary">
-                            Pick doctor and service catalog item. End times fill from duration and block double-bookings.
+                            Schedule by doctor and service duration with overlap protection, then issue A-001 tickets on arrival.
                         </p>
                     </li>
                     <li class="dentra-card p-5 transition-transform duration-150 hover:-translate-y-0.5">
                         <span class="inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-dentra-tealSoft text-sm font-bold text-[#1D7F74] tabular-nums">3</span>
-                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Check in or walk in</h3>
+                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Call & start chair</h3>
                         <p class="mt-1.5 text-sm leading-6 text-dentra-secondary">
-                            Issue sequential branch tickets (A-001) from today's appointments or register walk-in visits.
+                            Call Next respects emergency and priority order and auto-opens the patient's in-progress dental record.
                         </p>
                     </li>
                     <li class="dentra-card p-5 transition-transform duration-150 hover:-translate-y-0.5">
                         <span class="inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-dentra-amberSoft text-sm font-bold text-[#B87414] tabular-nums">4</span>
-                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Call by priority</h3>
+                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Chart & complete</h3>
                         <p class="mt-1.5 text-sm leading-6 text-dentra-secondary">
-                            Call Next follows emergency, priority, and normal order while limiting each doctor to one active chair.
+                            Document diagnoses, FDI tooth procedures (11-85), and prescriptions with immutable amendment logs.
                         </p>
                     </li>
                     <li class="dentra-card p-5 transition-transform duration-150 hover:-translate-y-0.5">
                         <span class="inline-flex h-10 w-10 items-center justify-center rounded-[14px] bg-dentra-emeraldSoft text-sm font-bold text-[#24824E] tabular-nums">5</span>
-                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Document visits</h3>
+                        <h3 class="mt-4 text-base font-semibold text-dentra-ink">Invoice & collect</h3>
                         <p class="mt-1.5 text-sm leading-6 text-dentra-secondary">
-                            Record chief complaints, diagnoses, treatments, prescriptions, and follow-up dates permanently.
+                            Generate itemized invoices from treatment lines and record cash, QRIS, transfer, or card payments.
                         </p>
                     </li>
                 </ol>
@@ -286,19 +288,19 @@
                             <tbody class="divide-y divide-dentra-border">
                                 <tr>
                                     <td class="px-6 py-4 font-semibold text-dentra-ink">Owner & Clinic Admin</td>
-                                    <td class="px-6 py-4 text-dentra-secondary">Manage doctors, service catalog, patients, appointments, queues, dental records, and live dashboard overview.</td>
+                                    <td class="px-6 py-4 text-dentra-secondary">Manage branches, staff roles, doctors, service catalog, patients, appointments, queues, dental records, and billing.</td>
                                 </tr>
                                 <tr>
                                     <td class="px-6 py-4 font-semibold text-dentra-ink">Receptionist</td>
-                                    <td class="px-6 py-4 text-dentra-secondary">Register patients, schedule and check in appointments, add walk-ins, call the queue, and view doctors and services.</td>
+                                    <td class="px-6 py-4 text-dentra-secondary">Register patients, schedule and check in appointments, add walk-ins, call the queue, and collect invoice payments.</td>
                                 </tr>
                                 <tr>
                                     <td class="px-6 py-4 font-semibold text-dentra-ink">Dentist</td>
-                                    <td class="px-6 py-4 text-dentra-secondary">Advance assigned queue tickets, view schedules, and document clinical dental records.</td>
+                                    <td class="px-6 py-4 text-dentra-secondary">Advance assigned queue tickets, chart FDI treatments and diagnoses, and finalize clinical visits.</td>
                                 </tr>
                                 <tr>
-                                    <td class="px-6 py-4 font-semibold text-dentra-ink">Assistant</td>
-                                    <td class="px-6 py-4 text-dentra-secondary">Read-only access to patient profiles, active queue progress, appointments, and clinical records for chairside preparation.</td>
+                                    <td class="px-6 py-4 font-semibold text-dentra-ink">Finance & Assistant</td>
+                                    <td class="px-6 py-4 text-dentra-secondary">Finance manages invoices and payments; Assistants get read-only clinical and queue visibility for chairside prep.</td>
                                 </tr>
                             </tbody>
                         </table>

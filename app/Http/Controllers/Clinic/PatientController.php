@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clinic;
 use App\Http\Controllers\Controller;
 use App\Models\Patient;
 use App\Support\TenantContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -50,6 +51,46 @@ class PatientController extends Controller
             'patients' => $patients,
             'search' => $search,
         ]);
+    }
+
+    /**
+     * Fast JSON patient search for async dropdown pickers.
+     */
+    public function search(Request $request): JsonResponse
+    {
+        $tenant = $this->tenantContext->require();
+
+        abort_unless(
+            $request->user()->hasPermission('patients.view', $tenant),
+            403
+        );
+
+        $q = trim((string) $request->input('q', ''));
+
+        $patients = Patient::query()
+            ->where('tenant_id', $tenant->id)
+            ->where('status', 'active')
+            ->when($q !== '', function ($query) use ($q) {
+                $query->where(function ($sub) use ($q) {
+                    $sub->where('first_name', 'like', "%{$q}%")
+                        ->orWhere('last_name', 'like', "%{$q}%")
+                        ->orWhere('patient_number', 'like', "%{$q}%")
+                        ->orWhere('phone', 'like', "%{$q}%");
+                });
+            })
+            ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->limit(20)
+            ->get(['id', 'patient_number', 'first_name', 'last_name', 'phone'])
+            ->map(fn (Patient $patient) => [
+                'id' => $patient->id,
+                'patient_number' => $patient->patient_number,
+                'full_name' => $patient->full_name,
+                'phone' => $patient->phone,
+            ])
+            ->values();
+
+        return response()->json(['data' => $patients]);
     }
 
     /**

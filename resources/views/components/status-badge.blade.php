@@ -24,6 +24,10 @@
         'no_show'     => 'bg-[#F1F4F8] text-[#5C6B7F]',
         'inactive'    => 'bg-[#F1F4F8] text-[#5C6B7F]',
         'normal'      => 'bg-[#F1F4F8] text-[#5C6B7F]',
+        'unpaid'      => 'bg-[#FFF4E4] text-[#B87414]',
+        'partial'     => 'bg-[#EAF4FF] text-[#2F72D2]',
+        'paid'        => 'bg-[#E9F9F0] text-[#24824E]',
+        'void'        => 'bg-[#F1F4F8] text-[#5C6B7F]',
     ];
 
     $labels = [
@@ -44,6 +48,10 @@
         'no_show'     => 'No Show',
         'inactive'    => 'Inactive',
         'normal'      => 'Normal',
+        'unpaid'      => 'Unpaid',
+        'partial'     => 'Partial',
+        'paid'        => 'Paid',
+        'void'        => 'Void',
     ];
 
     $badgeClass = $styles[$key] ?? 'bg-[#F1F4F8] text-[#5C6B7F]';

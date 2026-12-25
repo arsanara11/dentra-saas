@@ -46,7 +46,7 @@ class QueueController extends Controller
 
         $queues = Queue::query()
             ->where('tenant_id', $tenant->id)
-            ->with(['patient', 'branch', 'doctor', 'appointment'])
+            ->with(['patient', 'branch', 'doctor', 'appointment', 'dentalRecord'])
             ->whereDate('queue_date', $date)
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
@@ -148,6 +148,7 @@ class QueueController extends Controller
             'branch',
             'doctor',
             'appointment',
+            'dentalRecord',
             'creator',
             'updater',
             'events.actor',
@@ -283,6 +284,16 @@ class QueueController extends Controller
             );
         } catch (QueueException $exception) {
             return back()->withErrors(['queue' => $exception->getMessage()]);
+        }
+
+        if ($action === 'serve') {
+            $updated->load('dentalRecord');
+
+            if ($updated->dentalRecord && $user->hasPermission('dental_records.update', $tenant)) {
+                return redirect()
+                    ->route('clinic.dental-records.edit', $updated->dentalRecord)
+                    ->with('success', "Ticket {$updated->ticket_number} is now being served. Dental record is open.");
+            }
         }
 
         return back()->with('success', $this->successMessage($updated, $action));

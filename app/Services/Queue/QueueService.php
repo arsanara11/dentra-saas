@@ -5,12 +5,14 @@ namespace App\Services\Queue;
 use App\Exceptions\QueueException;
 use App\Models\Appointment;
 use App\Models\Branch;
+use App\Models\DentalRecord;
 use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\Queue;
 use App\Models\QueueEvent;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\DentalRecord\DentalRecordService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +30,15 @@ use Throwable;
  */
 class QueueService
 {
+    public function __construct(
+        protected ?DentalRecordService $dentalRecordService = null
+    ) {}
+
+    protected function dentalRecords(): DentalRecordService
+    {
+        return $this->dentalRecordService ??= app(DentalRecordService::class);
+    }
+
     /**
      * How many times to retry when two requests collide on the
      * unique ticket number index.
@@ -474,6 +485,21 @@ class QueueService
             $this->ensureDoctorIsFree($queue);
         }
 
+        $linkedRecord = null;
+        if ($action === 'complete') {
+            $linkedRecord = DentalRecord::query()
+                ->where('tenant_id', $queue->tenant_id)
+                ->where('queue_id', $queue->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $linkedRecord || trim((string) $linkedRecord->diagnosis) === '') {
+                throw new QueueException(
+                    'Please fill in the diagnosis on the dental record before completing this visit.'
+                );
+            }
+        }
+
         $from = $queue->status;
         $to = $definition['to'];
         $now = now();
@@ -502,12 +528,28 @@ class QueueService
 
         $queue->update($attributes);
 
+        if ($action === 'serve' && $queue->doctor_id !== null) {
+            $linkedRecord = $this->dentalRecords()->openFromQueue($queue, $actor);
+        }
+
+        if ($action === 'complete' && $linkedRecord) {
+            $linkedRecord->update([
+                'status' => DentalRecord::STATUS_COMPLETED,
+                'completed_at' => $linkedRecord->completed_at ?? $now,
+                'updated_by' => $actor->id,
+            ]);
+        }
+
         $appointmentStatus = $this->syncAppointment($queue, $action);
 
         $metadata = [
             'action' => $action,
             'ticket_number' => $queue->ticket_number,
         ];
+
+        if ($linkedRecord) {
+            $metadata['dental_record_id'] = $linkedRecord->id;
+        }
 
         if ($appointmentStatus !== null) {
             $metadata['appointment_status'] = $appointmentStatus;
