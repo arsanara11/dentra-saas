@@ -1,53 +1,64 @@
-<section class="space-y-6">
+<section class="space-y-5">
     <header>
-        <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
+        <h2 class="text-lg font-semibold text-dentra-ink">
             {{ __('Delete Account') }}
         </h2>
 
-        <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
+        <p class="mt-1 text-sm leading-6 text-dentra-secondary">
+            {{ __('Deleting your user account permanently removes your sign-in access. Check with your clinic owner before removing a staff account tied to active schedules or clinical logs.') }}
         </p>
     </header>
 
     <x-danger-button
+        type="button"
         x-data=""
         x-on:click.prevent="$dispatch('open-modal', 'confirm-user-deletion')"
-    >{{ __('Delete Account') }}</x-danger-button>
+    >{{ __('Delete account') }}</x-danger-button>
 
-    <x-modal name="confirm-user-deletion" :show="$errors->userDeletion->isNotEmpty()" focusable>
+    <x-modal
+        name="confirm-user-deletion"
+        :show="$errors->userDeletion->isNotEmpty()"
+        maxWidth="md"
+        labelledBy="delete-account-modal-title"
+        focusable
+    >
         <form method="post" action="{{ route('profile.destroy') }}" class="p-6">
             @csrf
             @method('delete')
 
-            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-                {{ __('Are you sure you want to delete your account?') }}
+            <h2 id="delete-account-modal-title" class="text-lg font-semibold text-dentra-ink">
+                {{ __('Delete your account permanently?') }}
             </h2>
 
-            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
+            <p class="mt-2 text-sm leading-6 text-dentra-secondary">
+                {{ __('This action removes your login permanently. Enter your current password to confirm.') }}
             </p>
 
-            <div class="mt-6">
-                <x-input-label for="password" value="{{ __('Password') }}" class="sr-only" />
+            <div class="mt-5">
+                <x-input-label for="delete_account_password" :value="__('Current password')" />
 
                 <x-text-input
-                    id="password"
+                    id="delete_account_password"
                     name="password"
                     type="password"
-                    class="mt-1 block w-3/4"
-                    placeholder="{{ __('Password') }}"
+                    class="mt-1.5 w-full"
+                    required
+                    autocomplete="current-password"
+                    placeholder="{{ __('Enter your password') }}"
+                    aria-invalid="{{ $errors->userDeletion->has('password') ? 'true' : 'false' }}"
+                    aria-describedby="{{ $errors->userDeletion->has('password') ? 'delete-password-error' : '' }}"
                 />
 
-                <x-input-error :messages="$errors->userDeletion->get('password')" class="mt-2" />
+                <x-input-error id="delete-password-error" :messages="$errors->userDeletion->get('password')" class="mt-1.5" />
             </div>
 
-            <div class="mt-6 flex justify-end">
-                <x-secondary-button x-on:click="$dispatch('close')">
+            <div class="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+                <x-secondary-button type="button" x-on:click="$dispatch('close')" class="w-full sm:w-auto">
                     {{ __('Cancel') }}
                 </x-secondary-button>
 
-                <x-danger-button class="ms-3">
-                    {{ __('Delete Account') }}
+                <x-danger-button class="w-full sm:w-auto">
+                    {{ __('Delete account') }}
                 </x-danger-button>
             </div>
         </form>

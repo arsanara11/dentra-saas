@@ -1,616 +1,500 @@
-<x-app-layout>
+<x-app-layout title="Queue Management">
     @php
-        $statusStyles = [
-            'waiting' => 'bg-[#FFF4E4] text-[#D99A3D]',
-            'called' => 'bg-[#EAF4FF] text-[#5B9DF9]',
-            'serving' => 'bg-[#F3EBFF] text-[#8B7CFF]',
-            'completed' => 'bg-[#E9F9F0] text-[#43A96E]',
-            'skipped' => 'bg-[#FFF1E6] text-[#E8833A]',
-            'no_show' => 'bg-[#F1F3F6] text-[#7C8595]',
-            'cancelled' => 'bg-[#FCEBF0] text-[#D97791]',
-        ];
+        $user = auth()->user();
+        $canCreate = $user->hasPermission('queues.create', $tenant);
+        $canUpdate = $user->hasPermission('queues.update', $tenant);
+        $canViewPatient = $user->hasPermission('patients.view', $tenant);
 
-        $statusLabels = [
-            'waiting' => 'Waiting',
-            'called' => 'Called',
-            'serving' => 'In Service',
-            'completed' => 'Completed',
-            'skipped' => 'Skipped',
-            'no_show' => 'No-show',
-            'cancelled' => 'Cancelled',
-        ];
+        $timezone = $tenant->timezone ?: config('app.timezone');
+        $today = \Carbon\Carbon::now($timezone)->toDateString();
+        $isViewingPast = $date < $today;
 
-        $priorityStyles = [
-            'priority' => 'bg-[#FFF4E4] text-[#D99A3D]',
-            'emergency' => 'bg-[#FCEBF0] text-[#D97791]',
-        ];
+        $totalTickets = (int) ($summary->total ?? 0);
+        $waitingCount = (int) ($summary->waiting ?? 0);
+        $calledCount = (int) ($summary->called ?? 0);
+        $servingCount = (int) ($summary->serving ?? 0);
+        $completedCount = (int) ($summary->completed ?? 0);
+        $skippedCount = (int) ($summary->skipped ?? 0);
+        $noShowCount = (int) ($summary->no_show ?? 0);
+        $cancelledCount = (int) ($summary->cancelled ?? 0);
 
-        $priorityLabels = [
-            'normal' => 'Normal',
-            'priority' => 'Priority',
-            'emergency' => 'Emergency',
-        ];
-
-        $queueTotal = $summary->total ?? 0;
-        $waitingTotal = $summary->waiting ?? 0;
-        $calledTotal = $summary->called ?? 0;
-        $servingTotal = $summary->serving ?? 0;
-
-        // Permissions are resolved once instead of once per table row.
-        $canCreate = auth()->user()->hasPermission('queues.create');
-        $canUpdate = auth()->user()->hasPermission('queues.update');
-
-        $today = \Carbon\Carbon::now(
-            $tenant->timezone ?: config('app.timezone')
-        )->toDateString();
-
-        $inputClass = 'w-full rounded-[12px] border border-[#DCE6EE] bg-[#F8FAFC] px-3.5 py-3 text-sm text-[#263550] outline-none transition focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]';
-        $labelClass = 'mb-1.5 block text-[13px] font-semibold text-[#5F6C7F]';
+        $hasActiveFilter = ($search ?? '') !== '' || ($status ?? '') !== '' || $date !== $today;
+        $openWalkInOnLoad = $errors->any();
     @endphp
 
-    <div class="min-h-screen bg-[#EEF4F8]">
-        <main class="w-full max-w-none space-y-4 px-0 py-0">
+    <div x-data="{ walkInOpen: @js($openWalkInOnLoad) }" class="space-y-6">
+        {{-- Airy Hero Header Card --}}
+        <section class="dentra-hero-card p-6 sm:p-8">
+            <div class="pointer-events-none absolute inset-y-0 right-0 w-[34%] overflow-hidden" aria-hidden="true">
+                <div class="absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#EAF4FF]/80"></div>
+                <div class="absolute right-10 top-10 h-44 w-44 rounded-full bg-[#F2F8FF]"></div>
+            </div>
 
-            {{-- HERO --}}
-            <section class="relative overflow-hidden rounded-[26px] border border-white bg-white shadow-[0_6px_24px_rgba(52,75,98,0.04)]">
-                <div class="pointer-events-none absolute inset-y-0 right-0 w-[24%] overflow-hidden">
-                    <div class="absolute -right-20 -top-32 h-[290px] w-[290px] rounded-full bg-[#E8F4FF]/80"></div>
-                    <div class="absolute -right-5 top-7 h-[180px] w-[180px] rounded-full bg-[#F2F8FF]"></div>
-                    <div class="absolute -bottom-28 right-[35%] h-[190px] w-[190px] rounded-full bg-[#EDF7FF]/70"></div>
+            <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-medium text-dentra-muted">
+                        <a href="{{ route('dashboard') }}" class="hover:text-dentra-blue">Clinic</a>
+                        <span aria-hidden="true">›</span>
+                        <span aria-current="page" class="font-semibold text-dentra-blue">Queue</span>
+                    </nav>
+                    <p class="mt-3 text-xs font-medium text-dentra-muted">{{ $tenant->name }}</p>
+                    <h1 class="mt-0.5 text-3xl font-bold tracking-[-0.035em] text-dentra-ink sm:text-[36px]">Queue Management</h1>
+                    <p class="mt-1.5 text-sm text-dentra-secondary">
+                        {{ \Carbon\Carbon::parse($date)->format('l, d F Y') }} · Call patients in priority order and track live chair progress.
+                    </p>
                 </div>
 
-                <div class="relative z-10 flex flex-col gap-5 px-5 py-5 sm:px-7 sm:py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-                    <div class="min-w-0">
-                        <nav class="flex items-center gap-2 text-[13px] font-medium">
-                            <a href="{{ route('dashboard') }}"
-                               class="text-[#94A3B8] transition hover:text-[#5B9DF9]">
-                                Clinic
-                            </a>
+                @if ($canCreate)
+                    <button
+                        type="button"
+                        x-on:click="walkInOpen = !walkInOpen"
+                        :aria-expanded="walkInOpen.toString()"
+                        aria-controls="walkin-panel"
+                        class="dentra-btn-primary w-full sm:w-auto"
+                    >
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+                        </svg>
+                        <span x-text="walkInOpen ? 'Close Walk-in Form' : 'Add Walk-in Patient'"></span>
+                    </button>
+                @endif
+            </div>
+        </section>
 
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="h-3.5 w-3.5 text-[#B7C1CE]"
-                                 fill="none" viewBox="0 0 24 24"
-                                 stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>
-                            </svg>
-
-                            <span class="text-[#5B9DF9]">Queue Management</span>
-                        </nav>
-
-                        <p class="mt-4 text-[13px] font-medium text-[#8090A5]">
-                            {{ $tenant->name }}
-                        </p>
-
-                        <h1 class="mt-1 text-[32px] font-semibold leading-tight tracking-[-0.045em] text-[#25324A] sm:text-[38px]">
-                            Queue Management
-                        </h1>
-
-                        <p class="mt-2 max-w-[560px] text-sm leading-6 text-[#8A99AC]">
-                            Manage patient arrivals, call the next patient, and monitor the treatment queue.
-                        </p>
-                    </div>
-
-                    @if ($canCreate)
-                        <div class="relative z-10 shrink-0">
-                            <a href="#add-queue"
-                               class="inline-flex items-center justify-center gap-2 rounded-[14px] bg-[#5B9DF9] px-5 py-3 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(91,157,249,0.20)] transition hover:bg-[#4E91F0]">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="h-[18px] w-[18px]" fill="none"
-                                     viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
-                                </svg>
-                                Add to Queue
-                            </a>
-                        </div>
-                    @endif
+        {{-- KPI Cards --}}
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Total Tickets</p>
+                    <p class="mt-2 text-3xl font-bold text-dentra-ink tabular-nums">{{ $totalTickets }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted tabular-nums">{{ $completedCount }} completed · {{ $skippedCount }} skipped</p>
                 </div>
-            </section>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" d="M8 6h11M8 12h11M8 18h7" />
+                        <circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none" />
+                        <circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none" />
+                    </svg>
+                </span>
+            </div>
 
-            {{-- FLASH MESSAGES --}}
-            @if (session('success'))
-                <div class="rounded-2xl border border-[#CDEEDB] bg-white px-5 py-3.5 text-sm font-medium text-[#319565] shadow-sm">
-                    {{ session('success') }}
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Waiting</p>
+                    <p class="mt-2 text-3xl font-bold text-[#B87414] tabular-nums">{{ $waitingCount }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Ready to be called</p>
                 </div>
-            @endif
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-amberSoft text-[#B87414]" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <path stroke-linecap="round" d="M12 7v5l3 2" />
+                    </svg>
+                </span>
+            </div>
 
-            @if ($errors->any())
-                <div class="rounded-2xl border border-[#F4D5DC] bg-white px-5 py-3.5 text-sm text-[#C45F78] shadow-sm">
-                    <p class="mb-2 font-semibold">Please check the following:</p>
-                    <ul class="list-inside list-disc space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Called</p>
+                    <p class="mt-2 text-3xl font-bold text-dentra-blueDark tabular-nums">{{ $calledCount }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Awaiting chair entry</p>
                 </div>
-            @endif
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5 6 9H3v6h3l5 4V5Zm4.5 3.5a5 5 0 0 1 0 7" />
+                    </svg>
+                </span>
+            </div>
 
-            {{-- STATISTICS --}}
-            <section class="space-y-3">
-                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">In Service</p>
+                    <p class="mt-2 text-3xl font-bold text-[#1D7F74] tabular-nums">{{ $servingCount }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted tabular-nums">{{ $noShowCount }} no-show · {{ $cancelledCount }} cancelled</p>
+                </div>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-tealSoft text-[#1D7F74]" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" />
+                    </svg>
+                </span>
+            </div>
+        </div>
 
-                    {{-- TOTAL --}}
-                    <div class="rounded-[22px] border border-[#DCE7F0] bg-white p-5 shadow-[0_5px_20px_rgba(52,75,98,0.035)] transition hover:shadow-[0_9px_25px_rgba(52,75,98,0.06)]">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-[13px] font-medium text-[#8493A7]">Total Queue</p>
-                                <p class="mt-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-[#263550]">
-                                    {{ $queueTotal }}
-                                </p>
-                                <p class="mt-2 text-xs text-[#A0ACBA]">For selected date</p>
-                            </div>
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#E8F3FF] text-[#5B9DF9]">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- WAITING --}}
-                    <div class="rounded-[22px] border border-[#DCE7F0] bg-white p-5 shadow-[0_5px_20px_rgba(52,75,98,0.035)] transition hover:shadow-[0_9px_25px_rgba(52,75,98,0.06)]">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-[13px] font-medium text-[#8493A7]">Waiting</p>
-                                <p class="mt-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-[#263550]">
-                                    {{ $waitingTotal }}
-                                </p>
-                                <p class="mt-2 text-xs text-[#A0ACBA]">Patients in line</p>
-                            </div>
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#FFF4E4] text-[#D99A3D]">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
-                                    <circle cx="12" cy="12" r="9"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- CALLED --}}
-                    <div class="rounded-[22px] border border-[#DCE7F0] bg-white p-5 shadow-[0_5px_20px_rgba(52,75,98,0.035)] transition hover:shadow-[0_9px_25px_rgba(52,75,98,0.06)]">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-[13px] font-medium text-[#8493A7]">Called</p>
-                                <p class="mt-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-[#263550]">
-                                    {{ $calledTotal }}
-                                </p>
-                                <p class="mt-2 text-xs text-[#A0ACBA]">Awaiting response</p>
-                            </div>
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#E8F3FF] text-[#5B9DF9]">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10v4h4l5 4V6l-5 4H3z"/>
-                                    <path stroke-linecap="round" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- IN SERVICE --}}
-                    <div class="rounded-[22px] border border-[#DCE7F0] bg-white p-5 shadow-[0_5px_20px_rgba(52,75,98,0.035)] transition hover:shadow-[0_9px_25px_rgba(52,75,98,0.06)]">
-                        <div class="flex items-center justify-between gap-3">
-                            <div>
-                                <p class="text-[13px] font-medium text-[#8493A7]">In Service</p>
-                                <p class="mt-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-[#263550]">
-                                    {{ $servingTotal }}
-                                </p>
-                                <p class="mt-2 text-xs text-[#A0ACBA]">Currently being treated</p>
-                            </div>
-                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[#F3EBFF] text-[#8B7CFF]">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12"/>
-                                    <circle cx="12" cy="12" r="4"/>
-                                </svg>
-                            </div>
-                        </div>
-                    </div>
+        {{-- Collapsible Walk-in Registration Panel --}}
+        @if ($canCreate)
+            <section
+                id="walkin-panel"
+                x-show="walkInOpen"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 -translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-cloak
+                aria-labelledby="walkin-heading"
+                class="dentra-card p-6"
+            >
+                <div>
+                    <h2 id="walkin-heading" class="text-base font-bold text-dentra-ink">Register Walk-in Patient</h2>
+                    <p class="mt-0.5 text-xs text-dentra-secondary">
+                        Issue a new queue ticket directly for an active patient without an appointment.
+                    </p>
                 </div>
 
-                {{-- FINISHED / CLOSED TICKETS --}}
-                <div class="flex flex-wrap items-center gap-2 px-1 text-[11px] font-semibold">
-                    @foreach (['completed', 'skipped', 'no_show', 'cancelled'] as $closedStatus)
-                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 {{ $statusStyles[$closedStatus] }}">
-                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
-                            {{ $statusLabels[$closedStatus] }}
-                            <span class="text-[#263550]">{{ $summary->{$closedStatus} ?? 0 }}</span>
-                        </span>
-                    @endforeach
-                </div>
-            </section>
-
-            {{-- CALL NEXT --}}
-            @if ($canUpdate)
-                <section class="overflow-hidden rounded-[24px] border border-[#D8E4ED] bg-white shadow-[0_6px_24px_rgba(52,75,98,0.035)]">
-                    <form method="POST" action="{{ route('clinic.queues.call-next') }}"
-                          class="flex flex-col gap-4 px-5 py-4 sm:px-6 lg:flex-row lg:items-end lg:justify-between">
-                        @csrf
-                        <input type="hidden" name="date" value="{{ $date }}">
-
-                        <div class="flex items-center gap-3">
-                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#E8F3FF] text-[#5B9DF9]">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10v4h4l5 4V6l-5 4H3z"/>
-                                    <path stroke-linecap="round" d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/>
-                                </svg>
-                            </div>
-                            <div>
-                                <h2 class="text-base font-semibold tracking-[-0.025em] text-[#263550]">
-                                    Call Next Patient
-                                </h2>
-                                <p class="mt-0.5 text-xs text-[#8A99AC]">
-                                    Emergency first, then priority, then first come first served.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:w-[620px]">
-                            <select name="branch_id" aria-label="Branch"
-                                    class="{{ $inputClass }}">
-                                <option value="">All branches</option>
-                                @foreach ($branches as $branch)
-                                    <option value="{{ $branch->id }}">{{ $branch->name }}</option>
-                                @endforeach
-                            </select>
-
-                            <select name="doctor_id" aria-label="Doctor"
-                                    class="{{ $inputClass }}">
-                                <option value="">Any doctor</option>
-                                @foreach ($doctors as $doctor)
-                                    <option value="{{ $doctor->id }}">{{ $doctor->name }}</option>
-                                @endforeach
-                            </select>
-
-                            <button type="submit"
-                                    class="inline-flex items-center justify-center gap-2 rounded-[12px] bg-[#5B9DF9] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#4E91F0]">
-                                Call Next
-                            </button>
-                        </div>
-                    </form>
-                </section>
-            @endif
-
-            {{-- ADD QUEUE FORM --}}
-            @if ($canCreate)
-                <section id="add-queue" class="scroll-mt-5 overflow-hidden rounded-[24px] border border-[#D8E4ED] bg-white shadow-[0_6px_24px_rgba(52,75,98,0.035)]">
-                    <div class="flex items-center gap-3 border-b border-[#E9EFF4] px-5 py-4 sm:px-6">
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#E8F3FF] text-[#5B9DF9]">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
-                            </svg>
-                        </div>
-                        <div>
-                            <h2 class="text-base font-semibold tracking-[-0.025em] text-[#263550]">
-                                Register Patient
-                            </h2>
-                            <p class="mt-0.5 text-xs text-[#8A99AC]">
-                                Add a walk-in patient to the queue.
-                            </p>
-                        </div>
+                @if ($errors->any())
+                    <div role="alert" class="mt-4 rounded-[16px] border border-[#F3CFD8] bg-dentra-dangerSoft px-4 py-3 text-sm text-[#A62E44]">
+                        <p class="font-semibold">Please fix the following before issuing a ticket:</p>
+                        <ul class="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
                     </div>
+                @endif
 
-                    <form method="POST" action="{{ route('clinic.queues.store') }}" class="p-5 sm:p-6">
-                        @csrf
+                <form method="POST" action="{{ route('clinic.queues.store') }}" class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    @csrf
 
-                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                            <div>
-                                <label for="patient_id" class="{{ $labelClass }}">
-                                    Patient <span class="text-[#D97791]">*</span>
-                                </label>
-                                <select id="patient_id" name="patient_id" required class="{{ $inputClass }}">
-                                    <option value="">Select a patient</option>
-                                    @foreach ($patients as $patient)
-                                        <option value="{{ $patient->id }}" @selected((string) old('patient_id') === (string) $patient->id)>
-                                            {{ trim(($patient->first_name ?? '') . ' ' . ($patient->last_name ?? '')) }}
-                                            — {{ $patient->patient_number ?? 'No patient number' }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @if ($patients->isEmpty())
-                                    <p class="mt-1.5 text-xs text-[#D97791]">
-                                        No active patients found. Register a patient first.
-                                    </p>
-                                @endif
-                            </div>
-
-                            <div>
-                                <label for="branch_id" class="{{ $labelClass }}">Branch</label>
-                                <select id="branch_id" name="branch_id" class="{{ $inputClass }}">
-                                    <option value="">Main branch</option>
-                                    @foreach ($branches as $branch)
-                                        <option value="{{ $branch->id }}" @selected((string) old('branch_id') === (string) $branch->id)>
-                                            {{ $branch->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div>
-                                <label for="doctor_id" class="{{ $labelClass }}">Doctor</label>
-                                <select id="doctor_id" name="doctor_id" class="{{ $inputClass }}">
-                                    <option value="">Any available doctor</option>
-                                    @foreach ($doctors as $doctor)
-                                        <option value="{{ $doctor->id }}" @selected((string) old('doctor_id') === (string) $doctor->id)>
-                                            {{ $doctor->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            @if ($canUpdate)
-                                <div>
-                                    <label for="priority" class="{{ $labelClass }}">Priority</label>
-                                    <select id="priority" name="priority" class="{{ $inputClass }}">
-                                        @foreach ($priorities as $priorityValue)
-                                            <option value="{{ $priorityValue }}" @selected(old('priority', 'normal') === $priorityValue)>
-                                                {{ $priorityLabels[$priorityValue] ?? ucfirst($priorityValue) }}
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                </div>
-                            @endif
-
-                            <div>
-                                <label for="queue_date" class="{{ $labelClass }}">
-                                    Queue Date <span class="text-[#D97791]">*</span>
-                                </label>
-                                <input id="queue_date" type="date" name="queue_date"
-                                       value="{{ old('queue_date', max($date, $today)) }}"
-                                       min="{{ $today }}" required
-                                       class="{{ $inputClass }}">
-                            </div>
-
-                            <div class="flex items-end">
-                                <button type="submit" @disabled($patients->isEmpty())
-                                        class="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-[#5B9DF9] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#4E91F0] disabled:cursor-not-allowed disabled:opacity-50">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
-                                    </svg>
-                                    Add to Queue
-                                </button>
-                            </div>
-                        </div>
-
-                        <p class="mt-3 text-xs text-[#9BA8B7]">
-                            Ticket numbers (for example A-001) are assigned automatically per branch and per day.
-                        </p>
-                    </form>
-                </section>
-            @endif
-
-            {{-- QUEUE DIRECTORY --}}
-            <section class="overflow-hidden rounded-[26px] border border-[#D8E4ED] bg-white shadow-[0_6px_24px_rgba(52,75,98,0.04)]">
-
-                {{-- DIRECTORY HEADER --}}
-                <div class="flex flex-col gap-4 px-5 py-5 2xl:flex-row 2xl:items-center 2xl:justify-between sm:px-6">
-                    <div class="flex shrink-0 items-center gap-3">
-                        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-[#E8F3FF] text-[#5B9DF9]">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                            </svg>
-                        </div>
-                        <div>
-                            <h2 class="text-lg font-semibold tracking-[-0.025em] text-[#263550]">
-                                Queue Directory
-                            </h2>
-                            <p class="mt-0.5 text-[13px] text-[#8A99AC]">
-                                Track patient positions and manage service flow.
-                            </p>
-                        </div>
-                    </div>
-
-                    {{-- FILTERS --}}
-                    <form method="GET" action="{{ route('clinic.queues.index') }}"
-                          class="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:w-[820px] 2xl:shrink-0">
-
-                        <div class="relative min-w-0 sm:col-span-2 xl:col-span-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#A1AFBF]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.35-5.15a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z"/>
-                            </svg>
-                            <input type="text" name="search" value="{{ $search }}"
-                                   placeholder="Search patient or ticket..."
-                                   class="w-full rounded-[12px] border border-[#DCE6EE] bg-[#F8FAFC] py-3 pl-10 pr-3 text-[13px] text-[#263550] outline-none transition placeholder:text-[#A1AFBF] focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]">
-                        </div>
-
-                        <select name="status" aria-label="Filter by queue status"
-                                class="w-full rounded-[12px] border border-[#DCE6EE] bg-[#F8FAFC] px-3 py-3 text-[13px] text-[#5F6C7F] outline-none transition focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]">
-                            <option value="">All statuses</option>
-                            @foreach ($statusLabels as $value => $label)
-                                <option value="{{ $value }}" @selected($status === $value)>
-                                    {{ $label }}
+                    <div>
+                        <label for="walkin_patient_id" class="block text-sm font-medium text-dentra-ink">
+                            Patient <span class="text-dentra-danger" aria-hidden="true">*</span>
+                        </label>
+                        <select id="walkin_patient_id" name="patient_id" required class="dentra-input mt-1.5">
+                            <option value="">Select active patient...</option>
+                            @foreach ($patients as $patient)
+                                <option value="{{ $patient->id }}" @selected(old('patient_id') == $patient->id)>
+                                    {{ trim($patient->first_name . ' ' . $patient->last_name) }} ({{ $patient->patient_number }})
                                 </option>
                             @endforeach
                         </select>
+                        @error('patient_id')
+                            <p role="alert" class="mt-1 text-xs font-medium text-[#A62E44]">{{ $message }}</p>
+                        @enderror
+                    </div>
 
-                        <input type="date" name="date" value="{{ $date }}"
-                               aria-label="Filter by queue date"
-                               class="w-full rounded-[12px] border border-[#DCE6EE] bg-[#F8FAFC] px-3 py-3 text-[13px] text-[#5F6C7F] outline-none transition focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]">
+                    <div>
+                        <label for="walkin_branch_id" class="block text-sm font-medium text-dentra-ink">Branch</label>
+                        <select id="walkin_branch_id" name="branch_id" class="dentra-input mt-1.5">
+                            <option value="">Main / Default Branch</option>
+                            @foreach ($branches as $branch)
+                                <option value="{{ $branch->id }}" @selected(old('branch_id') == $branch->id)>
+                                    {{ $branch->name }}@if ($branch->is_main) (Main) @endif
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
 
-                        <div class="flex gap-2">
-                            <button type="submit"
-                                    class="inline-flex flex-1 items-center justify-center rounded-[12px] bg-[#5B9DF9] px-4 py-3 text-[13px] font-semibold text-white transition hover:bg-[#4E91F0]">
-                                Filter
-                            </button>
-                            @if ($search || $status)
-                                <a href="{{ route('clinic.queues.index', ['date' => $date]) }}"
-                                   class="inline-flex items-center justify-center rounded-[12px] bg-[#F1F5F9] px-3.5 py-3 text-[13px] font-semibold text-[#718096] transition hover:bg-[#E5EBF0]">
-                                    Reset
-                                </a>
+                    <div>
+                        <label for="walkin_doctor_id" class="block text-sm font-medium text-dentra-ink">Doctor (optional)</label>
+                        <select id="walkin_doctor_id" name="doctor_id" class="dentra-input mt-1.5">
+                            <option value="">Any available doctor</option>
+                            @foreach ($doctors as $doctor)
+                                <option
+                                    value="{{ $doctor->id }}"
+                                    data-branch-id="{{ $doctor->branch_id ?? '' }}"
+                                    @selected(old('doctor_id') == $doctor->id)
+                                >
+                                    {{ $doctor->name }} ({{ $doctor->doctor_code }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="walkin_queue_date" class="block text-sm font-medium text-dentra-ink">Queue date</label>
+                        <input
+                            id="walkin_queue_date"
+                            type="date"
+                            name="queue_date"
+                            min="{{ $today }}"
+                            value="{{ old('queue_date', max($date, $today)) }}"
+                            required
+                            class="dentra-input mt-1.5"
+                        >
+                    </div>
+
+                    @if ($canUpdate)
+                        <div>
+                            <label for="walkin_priority" class="block text-sm font-medium text-dentra-ink">Priority</label>
+                            <select id="walkin_priority" name="priority" class="dentra-input mt-1.5">
+                                @foreach ($priorities as $priorityOption)
+                                    <option value="{{ $priorityOption }}" @selected(old('priority', 'normal') === $priorityOption)>
+                                        {{ ucfirst($priorityOption) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+
+                    <div>
+                        <label for="walkin_notes" class="block text-sm font-medium text-dentra-ink">Notes (optional)</label>
+                        <input
+                            id="walkin_notes"
+                            type="text"
+                            name="notes"
+                            maxlength="1000"
+                            value="{{ old('notes') }}"
+                            placeholder="Reason for visit or desk note"
+                            class="dentra-input mt-1.5"
+                        >
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2.5 md:col-span-2 lg:col-span-3">
+                        <button type="button" x-on:click="walkInOpen = false" class="dentra-btn-secondary">Cancel</button>
+                        <button type="submit" class="dentra-btn-primary">Issue Queue Ticket</button>
+                    </div>
+                </form>
+            </section>
+        @endif
+
+        {{-- Call Next Bar --}}
+        @if ($canUpdate)
+            <section aria-labelledby="call-next-heading" class="dentra-card p-5 sm:p-6">
+                <form method="POST" action="{{ route('clinic.queues.call-next') }}" class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    @csrf
+                    <input type="hidden" name="date" value="{{ $date }}">
+
+                    <div>
+                        <h2 id="call-next-heading" class="text-base font-bold text-dentra-ink">Call Next Patient</h2>
+                        <p class="mt-0.5 text-xs text-dentra-secondary">
+                            Order: Emergency → Priority → Normal (first come, first served).
+                            @if ($isViewingPast)
+                                <span class="font-semibold text-[#B87414]">Viewing past date ({{ $date }}).</span>
+                            @endif
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:w-[560px]">
+                        <div>
+                            <label for="call_next_branch" class="sr-only">Filter Call Next by branch</label>
+                            <select id="call_next_branch" name="branch_id" class="dentra-input">
+                                <option value="">All branches</option>
+                                @foreach ($branches as $branch)
+                                    <option value="{{ $branch->id }}" @selected(old('branch_id') == $branch->id)>
+                                        {{ $branch->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="call_next_doctor" class="sr-only">Filter Call Next by doctor</label>
+                            <select id="call_next_doctor" name="doctor_id" class="dentra-input">
+                                <option value="">Any doctor</option>
+                                @foreach ($doctors as $doctor)
+                                    <option value="{{ $doctor->id }}" @selected(old('doctor_id') == $doctor->id)>
+                                        {{ $doctor->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <button type="submit" class="dentra-btn-primary w-full">
+                            Call Next ({{ $waitingCount }})
+                        </button>
+                    </div>
+                </form>
+            </section>
+        @endif
+
+        {{-- Queue Directory --}}
+        <section aria-labelledby="queue-directory-heading" class="dentra-card overflow-hidden">
+            <div class="border-b border-dentra-border p-5 sm:p-6">
+                <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" d="M8 6h11M8 12h11M8 18h7" />
+                            </svg>
+                        </span>
+                        <div>
+                            <h2 id="queue-directory-heading" class="text-base font-bold text-dentra-ink">Queue Directory</h2>
+                            <p class="text-xs text-dentra-muted">Manage active tickets and transition statuses.</p>
+                        </div>
+                    </div>
+
+                    <form method="GET" action="{{ route('clinic.queues.index') }}" class="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+                        <div class="min-w-[190px] flex-1 sm:flex-initial">
+                            <label for="queue_search" class="sr-only">Search ticket or patient</label>
+                            <input id="queue_search" type="search" name="search" value="{{ $search }}" placeholder="Search ticket or patient..." class="dentra-input">
+                        </div>
+
+                        <div>
+                            <label for="queue_date_filter" class="sr-only">Filter by queue date</label>
+                            <input id="queue_date_filter" type="date" name="date" value="{{ $date }}" class="dentra-input">
+                        </div>
+
+                        <div>
+                            <label for="queue_status_filter" class="sr-only">Filter by ticket status</label>
+                            <select id="queue_status_filter" name="status" class="dentra-input">
+                                <option value="">All statuses</option>
+                                @foreach (['waiting' => 'Waiting', 'called' => 'Called', 'serving' => 'In Service', 'skipped' => 'Skipped', 'completed' => 'Completed', 'no_show' => 'No-show', 'cancelled' => 'Cancelled'] as $stVal => $stLabel)
+                                    <option value="{{ $stVal }}" @selected($status === $stVal)>{{ $stLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="submit" class="dentra-btn-navy">Filter</button>
+                            @if ($hasActiveFilter)
+                                <a href="{{ route('clinic.queues.index') }}" class="dentra-btn-secondary">Reset</a>
                             @endif
                         </div>
                     </form>
                 </div>
+            </div>
 
-                {{-- TABLE --}}
-                <div class="overflow-x-auto border-t border-[#E9EFF4]">
-                    <table class="w-full min-w-[1100px]">
+            @if ($queues->isNotEmpty())
+                <div class="divide-y divide-dentra-border md:hidden">
+                    @foreach ($queues as $queue)
+                        @php
+                            $patientName = trim(($queue->patient->first_name ?? '') . ' ' . ($queue->patient->last_name ?? ''));
+                        @endphp
+                        <article class="space-y-3 p-4">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="rounded-xl bg-dentra-pale px-2.5 py-1 text-sm font-bold text-dentra-blueDark tabular-nums">
+                                        {{ $queue->ticket_number }}
+                                    </span>
+                                    @if ($queue->priority !== 'normal')
+                                        <x-status-badge :status="$queue->priority" />
+                                    @endif
+                                </div>
+                                <x-status-badge :status="$queue->status" />
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold text-dentra-ink">{{ $patientName ?: 'Unknown patient' }}</p>
+                                <p class="text-xs text-dentra-secondary">
+                                    {{ $queue->patient->patient_number ?? 'Walk-in' }} · {{ $queue->doctor->name ?? 'Unassigned' }}
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                @if ($canUpdate)
+                                    @include('clinic.queues._actions', ['queue' => $queue, 'queueService' => $queueService])
+                                @endif
+                                <a href="{{ route('clinic.queues.show', $queue) }}" class="inline-flex min-h-[40px] items-center rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink hover:bg-dentra-subtle">
+                                    Details
+                                </a>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+
+                <div class="hidden overflow-x-auto md:block">
+                    <table class="w-full text-left text-sm">
                         <thead>
-                            <tr class="bg-[#FAFCFD]">
-                                <th class="px-6 py-3.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Ticket
-                                </th>
-                                <th class="px-5 py-3.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Patient
-                                </th>
-                                <th class="px-5 py-3.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Branch / Doctor
-                                </th>
-                                <th class="px-5 py-3.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Appointment
-                                </th>
-                                <th class="px-5 py-3.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Status
-                                </th>
-                                <th class="px-6 py-3.5 text-right text-[10px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Action
-                                </th>
+                            <tr class="border-b border-dentra-border bg-dentra-subtle text-[11px] font-semibold uppercase tracking-[0.08em] text-dentra-muted">
+                                <th scope="col" class="px-6 py-4">Ticket</th>
+                                <th scope="col" class="px-6 py-4">Patient</th>
+                                <th scope="col" class="px-6 py-4">Doctor & Branch</th>
+                                <th scope="col" class="px-6 py-4">Status</th>
+                                <th scope="col" class="px-6 py-4 text-right">Action</th>
                             </tr>
                         </thead>
-
-                        <tbody class="divide-y divide-[#EDF2F6]">
-                            @forelse ($queues as $queue)
+                        <tbody class="divide-y divide-[#EEF3F8]">
+                            @foreach ($queues as $queue)
                                 @php
-                                    $patientName = trim(
-                                        ($queue->patient->first_name ?? '') . ' ' .
-                                        ($queue->patient->last_name ?? '')
-                                    );
+                                    $patientName = trim(($queue->patient->first_name ?? '') . ' ' . ($queue->patient->last_name ?? ''));
                                 @endphp
-
-                                <tr class="transition hover:bg-[#FBFDFF]">
-
-                                    {{-- TICKET --}}
-                                    <td class="px-6 py-4">
-                                        <div class="flex items-center gap-3">
-                                            <div class="flex h-10 min-w-[56px] shrink-0 items-center justify-center rounded-[12px] bg-[#E8F3FF] px-2 text-[#5B9DF9]">
-                                                <span class="text-xs font-bold">{{ $queue->ticket_number }}</span>
-                                            </div>
-                                            <div>
-                                                <p class="text-[11px] text-[#9BA8B7]">
-                                                    {{ $queue->queue_date->format('d M Y') }}
-                                                </p>
-                                                @if (isset($priorityStyles[$queue->priority]))
-                                                    <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $priorityStyles[$queue->priority] }}">
-                                                        {{ $priorityLabels[$queue->priority] ?? ucfirst($queue->priority) }}
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        </div>
-                                    </td>
-
-                                    {{-- PATIENT --}}
-                                    <td class="px-5 py-4">
-                                        <p class="text-[13px] font-semibold text-[#263550]">
-                                            {{ $patientName ?: 'Unknown patient' }}
-                                        </p>
-                                        <p class="mt-1 text-[11px] text-[#9BA8B7]">
-                                            {{ $queue->patient->patient_number ?? '—' }}
-                                        </p>
-                                    </td>
-
-                                    {{-- BRANCH / DOCTOR --}}
-                                    <td class="px-5 py-4">
-                                        <p class="text-[13px] text-[#5F6C7F]">
-                                            {{ $queue->branch->name ?? 'Main branch' }}
-                                        </p>
-                                        <p class="mt-1 text-[11px] text-[#9BA8B7]">
-                                            {{ $queue->doctor->name ?? 'Any doctor' }}
-                                        </p>
-                                    </td>
-
-                                    {{-- APPOINTMENT --}}
-                                    <td class="px-5 py-4">
-                                        @if ($queue->appointment)
-                                            <p class="text-[13px] font-medium text-[#263550]">
-                                                {{ $queue->appointment->appointment_number }}
-                                            </p>
-                                            <p class="mt-1 text-[11px] text-[#9BA8B7]">
-                                                {{ $queue->appointment->appointment_date?->format('d M Y') ?? '—' }}
-                                            </p>
-                                        @else
-                                            <span class="text-[13px] text-[#9BA8B7]">Walk-in</span>
-                                        @endif
-                                    </td>
-
-                                    {{-- STATUS --}}
-                                    <td class="px-5 py-4">
-                                        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold {{ $statusStyles[$queue->status] ?? 'bg-[#F1F3F6] text-[#7C8595]' }}">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
-                                            {{ $statusLabels[$queue->status] ?? ucfirst(str_replace('_', ' ', $queue->status)) }}
-                                        </span>
-                                    </td>
-
-                                    {{-- ACTIONS --}}
-                                    <td class="px-6 py-4">
-                                        <div class="flex flex-wrap items-center justify-end gap-1.5">
-                                            @if ($canUpdate)
-                                                @include('clinic.queues._actions', [
-                                                    'queue' => $queue,
-                                                    'queueService' => $queueService,
-                                                ])
+                                <tr class="transition-colors hover:bg-[#F9FBFE]">
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle">
+                                        <div class="flex items-center gap-2">
+                                            <span class="rounded-xl bg-dentra-pale px-3 py-1 text-sm font-bold text-dentra-blueDark tabular-nums">
+                                                {{ $queue->ticket_number }}
+                                            </span>
+                                            @if ($queue->priority !== 'normal')
+                                                <x-status-badge :status="$queue->priority" />
                                             @endif
-
-                                            <a href="{{ route('clinic.queues.show', $queue) }}"
-                                               class="inline-flex items-center justify-center whitespace-nowrap rounded-[9px] border border-[#DCE6EE] bg-white px-3 py-2 text-[11px] font-semibold text-[#5F6C7F] transition hover:bg-[#F8FAFC]">
+                                        </div>
+                                        <p class="mt-1 text-xs text-dentra-muted">{{ $queue->appointment_id ? 'From appointment' : 'Walk-in' }}</p>
+                                    </td>
+                                    <td class="px-6 py-4 align-middle">
+                                        @if ($canViewPatient && $queue->patient)
+                                            <a href="{{ route('clinic.patients.show', $queue->patient) }}" class="font-semibold text-dentra-ink hover:text-dentra-blue hover:underline">
+                                                {{ $patientName ?: 'Unknown patient' }}
+                                            </a>
+                                        @else
+                                            <p class="font-semibold text-dentra-ink">{{ $patientName ?: 'Unknown patient' }}</p>
+                                        @endif
+                                        <p class="text-xs text-dentra-muted tabular-nums">{{ $queue->patient->patient_number ?? '—' }}</p>
+                                    </td>
+                                    <td class="px-6 py-4 align-middle">
+                                        <p class="font-medium text-dentra-ink">{{ $queue->doctor->name ?? 'Unassigned' }}</p>
+                                        <p class="text-xs text-dentra-muted">{{ $queue->branch->name ?? 'Main branch' }}</p>
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle">
+                                        <x-status-badge :status="$queue->status" />
+                                    </td>
+                                    <td class="px-6 py-4 align-middle">
+                                        <div class="flex flex-wrap items-center justify-end gap-2">
+                                            @if ($canUpdate)
+                                                @include('clinic.queues._actions', ['queue' => $queue, 'queueService' => $queueService])
+                                            @endif
+                                            <a
+                                                href="{{ route('clinic.queues.show', $queue) }}"
+                                                aria-label="View details for ticket {{ $queue->ticket_number }}"
+                                                class="inline-flex min-h-[40px] items-center justify-center rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink hover:bg-dentra-subtle"
+                                            >
                                                 Details
                                             </a>
                                         </div>
                                     </td>
                                 </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="6" class="px-6 py-16">
-                                        <div class="mx-auto max-w-md text-center">
-                                            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#EEF4F8] text-[#94A3B8]">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
-                                                </svg>
-                                            </div>
-
-                                            <h3 class="mt-4 text-sm font-semibold text-[#263550]">
-                                                No queue entries found
-                                            </h3>
-
-                                            <p class="mt-1.5 text-[13px] leading-6 text-[#8A99AC]">
-                                                @if ($search || $status)
-                                                    No queue entries matched your current search or filters.
-                                                @else
-                                                    There are no patients in the queue for this date yet. Add a patient to get started.
-                                                @endif
-                                            </p>
-
-                                            @if ($search || $status)
-                                                <a href="{{ route('clinic.queues.index', ['date' => $date]) }}"
-                                                   class="mt-4 inline-flex rounded-[10px] bg-[#EEF3F7] px-4 py-2 text-xs font-semibold text-[#5F6C7F] transition hover:bg-[#E5EBF0]">
-                                                    Clear Filters
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
 
-                {{-- PAGINATION --}}
                 @if ($queues->hasPages())
-                    <div class="border-t border-[#E7EDF2] bg-[#FCFDFE] px-5 py-4 sm:px-6">
+                    <div class="border-t border-dentra-border px-6 py-4">
                         {{ $queues->links() }}
                     </div>
                 @endif
-
-                {{-- FOOTER --}}
-                <div class="flex flex-col gap-1.5 border-t border-[#E7EDF2] bg-white px-5 py-3.5 text-[11px] text-[#9BA8B7] sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                    <p>
-                        Showing
-                        <span class="font-semibold text-[#5F6C7F]">{{ $queues->firstItem() ?? 0 }}</span>
-                        to
-                        <span class="font-semibold text-[#5F6C7F]">{{ $queues->lastItem() ?? 0 }}</span>
-                        of
-                        <span class="font-semibold text-[#5F6C7F]">{{ $queues->total() }}</span>
-                        queue entries
+            @else
+                <div class="p-12 text-center">
+                    <p class="text-base font-semibold text-dentra-ink">
+                        {{ $hasActiveFilter ? 'No queue tickets match these filters' : 'No queue tickets for this date' }}
                     </p>
-                    <p>{{ $tenant->name }} · Queue Management</p>
+                    <p class="mt-1 text-sm text-dentra-secondary">
+                        @if ($hasActiveFilter)
+                            Clear your search or status filter to see all tickets for {{ $date }}.
+                        @elseif ($canCreate)
+                            Check in a scheduled appointment or click Add Walk-in Patient above.
+                        @else
+                            Tickets appear here once front desk staff check patients in.
+                        @endif
+                    </p>
+                    @if ($hasActiveFilter)
+                        <a href="{{ route('clinic.queues.index') }}" class="dentra-btn-secondary mt-4">Reset filters</a>
+                    @endif
                 </div>
-            </section>
-
-        </main>
+            @endif
+        </section>
     </div>
+
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const branchSelect = document.getElementById('walkin_branch_id');
+                const doctorSelect = document.getElementById('walkin_doctor_id');
+                if (!branchSelect || !doctorSelect) return;
+
+                function syncDoctors() {
+                    const selectedBranch = branchSelect.value;
+                    Array.from(doctorSelect.options).forEach(function (option) {
+                        if (!option.value) return;
+                        const docBranch = option.dataset.branchId || '';
+                        const matches = !selectedBranch || !docBranch || docBranch === selectedBranch;
+                        option.hidden = !matches;
+                        option.disabled = !matches;
+                    });
+                    const activeOption = doctorSelect.options[doctorSelect.selectedIndex];
+                    if (activeOption && activeOption.disabled) {
+                        doctorSelect.value = '';
+                    }
+                }
+
+                branchSelect.addEventListener('change', syncDoctors);
+                syncDoctors();
+            });
+        </script>
+    @endpush
 </x-app-layout>

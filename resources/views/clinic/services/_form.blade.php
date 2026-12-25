@@ -1,133 +1,189 @@
-{{--
-    Shared by create and edit.
-
-    Expects: $service, $categories, $tenant, $action, $submitLabel
-    Optional: $method ('PUT' for edit)
---}}
 @php
-    $currency = $tenant->currency ?: 'IDR';
-
-    $inputClass = 'w-full rounded-[16px] border border-[#DCE6EE] bg-[#F8FAFC] px-4 py-3.5 text-sm text-[#263550] outline-none transition placeholder:text-[#A1AFBF] focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]';
-    $labelClass = 'mb-2 block text-sm font-semibold text-[#526176]';
-    $errorClass = 'mt-2 text-xs font-medium text-[#D97791]';
+    $currency = strtoupper($tenant->currency ?: 'IDR');
+    $zeroDecimalCurrencies = ['IDR', 'JPY', 'KRW', 'VND'];
+    $priceStep = in_array($currency, $zeroDecimalCurrencies, true) ? '1' : '0.01';
+    $priceValue = old(
+        'price',
+        $service->exists
+            ? (in_array($currency, $zeroDecimalCurrencies, true) ? (int) round((float) $service->price) : $service->price)
+            : 0
+    );
 @endphp
 
-<form method="POST" action="{{ $action }}">
-    @csrf
-    @isset($method)
-        @method($method)
-    @endisset
-
-    <div class="grid grid-cols-1 gap-5 px-6 py-7 sm:px-8 sm:py-8 lg:grid-cols-2">
-
-        {{-- CODE --}}
-        <div>
-            <label for="code" class="{{ $labelClass }}">
-                Service Code <span class="text-[#D97791]">*</span>
-            </label>
-            <input id="code" type="text" name="code" required maxlength="30"
-                   value="{{ old('code', $service->code) }}"
-                   placeholder="e.g. SCALING"
-                   style="text-transform: uppercase"
-                   class="{{ $inputClass }} @error('code') border-[#E7A3B2] @enderror">
-            @error('code')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-            <p class="mt-2 text-xs text-[#9BA8B7]">Short unique code. Letters, numbers, dashes and underscores.</p>
-        </div>
-
-        {{-- NAME --}}
-        <div>
-            <label for="name" class="{{ $labelClass }}">
-                Service Name <span class="text-[#D97791]">*</span>
-            </label>
-            <input id="name" type="text" name="name" required maxlength="150"
-                   value="{{ old('name', $service->name) }}"
-                   placeholder="e.g. Teeth Scaling & Polishing"
-                   class="{{ $inputClass }} @error('name') border-[#E7A3B2] @enderror">
-            @error('name')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-        </div>
-
-        {{-- CATEGORY --}}
-        <div>
-            <label for="category" class="{{ $labelClass }}">Category</label>
-            <input id="category" type="text" name="category" maxlength="50" list="service-categories"
-                   value="{{ old('category', $service->category) }}"
-                   placeholder="e.g. Preventive, Restorative, Surgery"
-                   class="{{ $inputClass }} @error('category') border-[#E7A3B2] @enderror">
-            <datalist id="service-categories">
-                @foreach ($categories as $category)
-                    <option value="{{ $category }}"></option>
-                @endforeach
-            </datalist>
-            @error('category')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-        </div>
-
-        {{-- STATUS --}}
-        <div>
-            <label for="status" class="{{ $labelClass }}">
-                Status <span class="text-[#D97791]">*</span>
-            </label>
-            <select id="status" name="status" required
-                    class="{{ $inputClass }} @error('status') border-[#E7A3B2] @enderror">
-                <option value="active" @selected(old('status', $service->status) === 'active')>Active — available for booking</option>
-                <option value="inactive" @selected(old('status', $service->status) === 'inactive')>Inactive — hidden from booking</option>
-            </select>
-            @error('status')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-        </div>
-
-        {{-- DURATION --}}
-        <div>
-            <label for="duration_minutes" class="{{ $labelClass }}">
-                Default Duration (minutes) <span class="text-[#D97791]">*</span>
-            </label>
-            <input id="duration_minutes" type="number" name="duration_minutes" required min="5" max="480" step="5"
-                   value="{{ old('duration_minutes', $service->duration_minutes) }}"
-                   class="{{ $inputClass }} @error('duration_minutes') border-[#E7A3B2] @enderror">
-            @error('duration_minutes')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-            <p class="mt-2 text-xs text-[#9BA8B7]">Fills the end time when an appointment is booked.</p>
-        </div>
-
-        {{-- PRICE --}}
-        <div>
-            <label for="price" class="{{ $labelClass }}">
-                Price ({{ $currency }}) <span class="text-[#D97791]">*</span>
-            </label>
-            <input id="price" type="number" name="price" required min="0" step="0.01"
-                   value="{{ old('price', $service->price) }}"
-                   class="{{ $inputClass }} @error('price') border-[#E7A3B2] @enderror">
-            @error('price')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-        </div>
-
-        {{-- DESCRIPTION --}}
-        <div class="lg:col-span-2">
-            <label for="description" class="{{ $labelClass }}">Description</label>
-            <textarea id="description" name="description" rows="4" maxlength="5000"
-                      placeholder="What the treatment includes, preparation, notes for staff..."
-                      class="{{ $inputClass }} resize-y leading-6 @error('description') border-[#E7A3B2] @enderror">{{ old('description', $service->description) }}</textarea>
-            @error('description')
-                <p class="{{ $errorClass }}">{{ $message }}</p>
-            @enderror
-        </div>
+@if ($errors->any())
+    <div role="alert" class="mb-6 rounded-2xl border border-red-300 bg-red-50 px-5 py-4 text-sm text-red-900">
+        <p class="font-semibold">Please review the highlighted fields before saving:</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5 text-xs">
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
     </div>
+@endif
 
-    <div class="flex flex-col-reverse gap-3 border-t border-[#E9EFF4] bg-[#FCFDFE] px-6 py-5 sm:flex-row sm:items-center sm:justify-end sm:px-8">
-        <a href="{{ route('clinic.services.index') }}"
-           class="inline-flex items-center justify-center rounded-[14px] border border-[#DCE6EE] bg-white px-5 py-3 text-sm font-semibold text-[#5F6C7F] transition hover:bg-[#F8FAFC]">
+<form method="POST" action="{{ $action }}" class="space-y-6">
+    @csrf
+    @if ($method !== 'POST')
+        @method($method)
+    @endif
+
+    <section class="dentra-card p-6">
+        <h2 class="text-base font-semibold text-dentra-ink">Service Details</h2>
+        <p class="mt-0.5 text-xs text-dentra-secondary">
+            Default duration fills appointment end times automatically; price provides the baseline rate.
+        </p>
+
+        <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div>
+                <label for="code" class="block text-sm font-medium text-dentra-ink">
+                    Service code <span class="text-red-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                    id="code"
+                    name="code"
+                    type="text"
+                    required
+                    maxlength="32"
+                    pattern="[A-Za-z0-9][A-Za-z0-9_-]*"
+                    placeholder="e.g. SCALING-01"
+                    value="{{ old('code', $service->code) }}"
+                    aria-invalid="{{ $errors->has('code') ? 'true' : 'false' }}"
+                    aria-describedby="service-code-help"
+                    class="dentra-input mt-1.5 uppercase @error('code') border-red-500 @enderror"
+                >
+                <p id="service-code-help" class="mt-1 text-xs text-dentra-secondary">
+                    Stored in uppercase. Letters, numbers, hyphens, and underscores only.
+                </p>
+                @error('code')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="name" class="block text-sm font-medium text-dentra-ink">
+                    Service name <span class="text-red-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    required
+                    maxlength="150"
+                    placeholder="e.g. Ultrasonic Scaling"
+                    value="{{ old('name', $service->name) }}"
+                    aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}"
+                    class="dentra-input mt-1.5 @error('name') border-red-500 @enderror"
+                >
+                @error('name')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="category" class="block text-sm font-medium text-dentra-ink">Category</label>
+                <input
+                    id="category"
+                    name="category"
+                    type="text"
+                    maxlength="80"
+                    list="service-categories"
+                    placeholder="e.g. Preventive, Restorative"
+                    value="{{ old('category', $service->category) }}"
+                    class="dentra-input mt-1.5 @error('category') border-red-500 @enderror"
+                >
+                @if (! empty($categories))
+                    <datalist id="service-categories">
+                        @foreach ($categories as $category)
+                            <option value="{{ $category }}"></option>
+                        @endforeach
+                    </datalist>
+                @endif
+                @error('category')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="status" class="block text-sm font-medium text-dentra-ink">
+                    Status <span class="text-red-700" aria-hidden="true">*</span>
+                </label>
+                <select id="status" name="status" required class="dentra-input mt-1.5 @error('status') border-red-500 @enderror">
+                    <option value="active" @selected(old('status', $service->status ?? 'active') === 'active')>Active</option>
+                    <option value="inactive" @selected(old('status', $service->status ?? 'active') === 'inactive')>Inactive</option>
+                </select>
+                @error('status')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="duration_minutes" class="block text-sm font-medium text-dentra-ink">
+                    Default duration (minutes) <span class="text-red-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                    id="duration_minutes"
+                    name="duration_minutes"
+                    type="number"
+                    inputmode="numeric"
+                    min="5"
+                    max="480"
+                    step="1"
+                    required
+                    value="{{ old('duration_minutes', $service->duration_minutes ?? 30) }}"
+                    aria-invalid="{{ $errors->has('duration_minutes') ? 'true' : 'false' }}"
+                    aria-describedby="service-duration-help"
+                    class="dentra-input mt-1.5 tabular-nums @error('duration_minutes') border-red-500 @enderror"
+                >
+                <p id="service-duration-help" class="mt-1 text-xs text-dentra-secondary">Between 5 and 480 minutes.</p>
+                @error('duration_minutes')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div>
+                <label for="price" class="block text-sm font-medium text-dentra-ink">
+                    Price ({{ $currency }}) <span class="text-red-700" aria-hidden="true">*</span>
+                </label>
+                <input
+                    id="price"
+                    name="price"
+                    type="number"
+                    inputmode="decimal"
+                    min="0"
+                    max="9999999999"
+                    step="{{ $priceStep }}"
+                    required
+                    value="{{ $priceValue }}"
+                    aria-invalid="{{ $errors->has('price') ? 'true' : 'false' }}"
+                    class="dentra-input mt-1.5 tabular-nums @error('price') border-red-500 @enderror"
+                >
+                @error('price')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="description" class="block text-sm font-medium text-dentra-ink">Description</label>
+                <textarea
+                    id="description"
+                    name="description"
+                    rows="3"
+                    maxlength="2000"
+                    placeholder="Short clinical summary or patient preparation note"
+                    class="dentra-input mt-1.5 @error('description') border-red-500 @enderror"
+                >{{ old('description', $service->description) }}</textarea>
+                @error('description')
+                    <p role="alert" class="mt-1 text-xs font-medium text-red-800">{{ $message }}</p>
+                @enderror
+            </div>
+        </div>
+    </section>
+
+    <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <a href="{{ route('clinic.services.index') }}" class="dentra-btn-secondary w-full sm:w-auto">
             Cancel
         </a>
-        <button type="submit"
-                class="inline-flex items-center justify-center rounded-[14px] bg-[#5B9DF9] px-6 py-3 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(91,157,249,0.20)] transition hover:bg-[#4E91F0]">
+        <button type="submit" class="dentra-btn-primary w-full sm:w-auto">
             {{ $submitLabel }}
         </button>
     </div>

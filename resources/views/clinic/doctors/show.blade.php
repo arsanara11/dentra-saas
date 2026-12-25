@@ -1,183 +1,80 @@
-<x-app-layout>
-    <div class="min-h-screen bg-[#F4F7FB] px-4 py-8 sm:px-6 lg:px-8">
-        <div class="mx-auto max-w-6xl">
+<x-app-layout title="{{ $doctor->name }}">
+    @php
+        $initials = mb_strtoupper(mb_substr(trim($doctor->name ?? 'D'), 0, 2));
+        $specialization = $doctor->specialization ?: 'Not specified';
+    @endphp
 
-            {{-- Header --}}
-            <div class="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div>
-                    <p class="mb-2 text-xs font-bold uppercase tracking-[0.25em] text-[#5B9DF9]">
-                        DENTRA / DOCTORS
-                    </p>
-
-                    <h1 class="text-3xl font-bold tracking-tight text-[#263550]">
-                        Doctor Profile
-                    </h1>
-
-                    <p class="mt-2 text-sm text-slate-500">
-                        Doctor information and professional details.
-                    </p>
+    <div class="space-y-6">
+        <section class="dentra-hero-card p-6 sm:p-8">
+            <div class="pointer-events-none absolute inset-y-0 right-0 w-[30%] overflow-hidden" aria-hidden="true">
+                <div class="absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[#EAF4FF]/80"></div>
+                <div class="absolute right-8 top-8 h-36 w-36 rounded-full bg-[#F2F8FF]"></div>
+            </div>
+            <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-start gap-4">
+                    <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] bg-dentra-pale text-lg font-bold text-dentra-blueDark">{{ $initials }}</span>
+                    <div>
+                        <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-dentra-blue">DENTRA / Clinic Management</p>
+                        <div class="mt-1.5 flex flex-wrap items-center gap-2.5">
+                            <h1 class="text-2xl font-bold tracking-[-0.03em] text-dentra-ink sm:text-3xl">{{ $doctor->name }}</h1>
+                            <x-status-badge :status="$doctor->status" />
+                        </div>
+                        <p class="mt-1 text-sm text-dentra-secondary"><span class="tabular-nums">{{ $doctor->doctor_code }}</span> · {{ $specialization }}</p>
+                    </div>
                 </div>
-
-                <div class="flex flex-wrap gap-3">
-                    <a href="{{ route('clinic.doctors.index') }}"
-                       class="rounded-xl border border-[#DCE7F0] bg-white px-5 py-3 text-sm font-semibold text-[#263550] transition hover:bg-slate-50">
-                        Back to Doctors
-                    </a>
-
-                    @if(auth()->user()->hasPermission('doctors.manage', $tenant))
-                        <a href="{{ route('clinic.doctors.edit', $doctor) }}"
-                           class="rounded-xl bg-[#5B9DF9] px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-600">
-                            Edit Doctor
-                        </a>
-                    @endif
+                <div class="flex flex-wrap items-center gap-2.5">
+                    @canDent('doctors.manage')
+                        <a href="{{ route('clinic.doctors.edit', $doctor) }}" class="dentra-btn-primary">Edit Doctor</a>
+                    @endcanDent
+                    <a href="{{ route('clinic.doctors.index') }}" class="dentra-btn-secondary">Back to Doctors</a>
                 </div>
             </div>
+        </section>
 
-            {{-- Flash Message --}}
-            @if(session('success'))
-                <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-700">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            {{-- Profile Card --}}
-            <div class="overflow-hidden rounded-3xl border border-[#DCE7F0] bg-white shadow-sm">
-
-                <div class="bg-gradient-to-r from-[#EAF3FF] to-[#F7FAFF] p-6 sm:p-8">
-                    <div class="flex flex-col gap-5 sm:flex-row sm:items-center">
-                        <div class="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#5B9DF9] text-3xl font-bold text-white shadow-lg shadow-blue-100">
-                            {{ strtoupper(substr($doctor->name, 0, 1)) }}
-                        </div>
-
-                        <div class="min-w-0 flex-1">
-                            <div class="mb-2 flex flex-wrap items-center gap-3">
-                                <h2 class="text-2xl font-bold text-[#263550]">
-                                    {{ $doctor->name }}
-                                </h2>
-
-                                @if($doctor->status === 'active')
-                                    <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-                                        Active
-                                    </span>
-                                @else
-                                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-                                        Inactive
-                                    </span>
-                                @endif
-                            </div>
-
-                            <p class="text-sm text-slate-500">
-                                {{ $doctor->specialization ?: 'General Dentist' }}
-                            </p>
-
-                            <p class="mt-2 text-sm font-semibold text-[#5B9DF9]">
-                                {{ $doctor->doctor_code }}
-                            </p>
-                        </div>
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <section class="dentra-card p-6">
+                <h2 class="text-base font-bold text-dentra-ink">Professional Information</h2>
+                <dl class="mt-4 divide-y divide-[#EEF3F8] text-sm">
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">Doctor Code</dt>
+                        <dd class="font-semibold text-dentra-ink tabular-nums">{{ $doctor->doctor_code }}</dd>
                     </div>
-                </div>
-
-                {{-- Details --}}
-                <div class="p-6 sm:p-8">
-                    <div class="mb-6">
-                        <h3 class="text-lg font-bold text-[#263550]">
-                            Professional Information
-                        </h3>
-
-                        <p class="mt-1 text-sm text-slate-500">
-                            Registered information for this doctor.
-                        </p>
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">Specialization</dt>
+                        <dd class="font-medium text-dentra-ink">{{ $specialization }}</dd>
                     </div>
-
-                    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Doctor Code
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->doctor_code }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Specialization
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->specialization ?: 'Not specified' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Professional License Number
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->license_number ?: 'Not provided' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Education
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->education ?: 'Not specified' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Email Address
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->email ?: 'Not provided' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Phone Number
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->phone ?: 'Not provided' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5 sm:col-span-2 lg:col-span-3">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Clinic Branch
-                            </p>
-                            <p class="mt-2 break-words font-semibold text-[#263550]">
-                                {{ $doctor->branch?->name ?? 'Not assigned' }}
-                            </p>
-                        </div>
-
-                        <div class="rounded-2xl border border-[#DCE7F0] p-5 sm:col-span-2 lg:col-span-3">
-                            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                Biography
-                            </p>
-                            <p class="mt-2 whitespace-pre-line break-words text-sm leading-7 text-slate-600">{{ $doctor->bio ?: 'No biography has been added.' }}</p>
-                        </div>
-
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">Branch Placement</dt>
+                        <dd class="font-medium text-dentra-ink">{{ $doctor->branch?->name ?? 'All branches' }}</dd>
                     </div>
-
-                    {{-- Timestamps --}}
-                    <div class="mt-8 flex flex-col gap-2 border-t border-[#DCE7F0] pt-5 text-xs text-slate-400 sm:flex-row sm:justify-between">
-                        <p>
-                            Created:
-                            {{ $doctor->created_at?->format('d M Y, H:i') ?? '-' }}
-                        </p>
-
-                        <p>
-                            Last updated:
-                            {{ $doctor->updated_at?->format('d M Y, H:i') ?? '-' }}
-                        </p>
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">License Number</dt>
+                        <dd class="font-medium text-dentra-ink tabular-nums">{{ $doctor->license_number ?: '—' }}</dd>
                     </div>
-                </div>
-            </div>
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">Education</dt>
+                        <dd class="font-medium text-dentra-ink">{{ $doctor->education ?: '—' }}</dd>
+                    </div>
+                </dl>
+            </section>
 
+            <section class="dentra-card p-6">
+                <h2 class="text-base font-bold text-dentra-ink">Contact & Biography</h2>
+                <dl class="mt-4 divide-y divide-[#EEF3F8] text-sm">
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">Email</dt>
+                        <dd class="font-medium text-dentra-ink">{{ $doctor->email ?: '—' }}</dd>
+                    </div>
+                    <div class="flex flex-col gap-1 py-3 sm:flex-row sm:justify-between">
+                        <dt class="font-medium text-dentra-muted">Phone</dt>
+                        <dd class="font-medium text-dentra-ink">{{ $doctor->phone ?: '—' }}</dd>
+                    </div>
+                    <div class="py-3">
+                        <dt class="font-medium text-dentra-muted">Biography</dt>
+                        <dd class="mt-1 whitespace-pre-line text-dentra-ink">{{ $doctor->bio ?: 'No biography recorded.' }}</dd>
+                    </div>
+                </dl>
+            </section>
         </div>
     </div>
 </x-app-layout>

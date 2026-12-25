@@ -1,300 +1,236 @@
-<x-app-layout>
-    <main class="w-full space-y-6 px-0 py-0">
+<x-app-layout title="Doctors">
+    @php
+        $hasActiveFilter = ($search ?? '') !== '' || ($status ?? '') !== '';
+    @endphp
 
-        {{-- Header --}}
-        <section class="relative overflow-hidden rounded-[28px] border border-[#DCE7F0] bg-white p-6 sm:p-8">
-            <div class="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-[#DCEBFF] opacity-60 blur-3xl"></div>
+    <div class="space-y-6">
+        {{-- Hero Header (matches Screenshot 5) --}}
+        <section class="dentra-hero-card p-6 sm:p-8">
+            <div class="pointer-events-none absolute inset-y-0 right-0 w-[30%] overflow-hidden" aria-hidden="true">
+                <div class="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#EAF4FF]/70"></div>
+                <div class="absolute right-8 top-10 h-40 w-40 rounded-full bg-[#F2F8FF]"></div>
+            </div>
 
-            <div class="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.24em] text-[#5B9DF9]">
-                        DENTRA / CLINIC MANAGEMENT
-                    </p>
-
-                    <h1 class="mt-3 text-3xl font-bold tracking-tight text-[#263550] sm:text-4xl">
-                        Doctors
-                    </h1>
-
-                    <p class="mt-2 max-w-xl text-sm leading-6 text-slate-500">
+                    <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-dentra-blue">DENTRA / Clinic Management</p>
+                    <h1 class="mt-1.5 text-3xl font-bold tracking-[-0.035em] text-dentra-ink sm:text-[36px]">Doctors</h1>
+                    <p class="mt-1.5 text-sm text-dentra-secondary">
                         Manage your dental team, professional information, and clinic assignments.
                     </p>
                 </div>
 
-                @if (auth()->user()->hasPermission('doctors.manage', $tenant))
-                    <a href="{{ route('clinic.doctors.create') }}"
-                       class="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#5B9DF9] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-100 transition hover:bg-[#4789E8]">
-                        <span class="text-lg leading-none">+</span>
-                        Add Doctor
+                @canDent('doctors.manage')
+                    <a href="{{ route('clinic.doctors.create') }}" class="dentra-btn-primary w-full px-6 sm:w-auto">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+                        </svg>
+                        <span>Add Doctor</span>
                     </a>
-                @endif
+                @endcanDent
             </div>
         </section>
 
-        {{-- Flash Message --}}
-        @if (session('success'))
-            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-700">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-700">
-                <p class="font-bold">Something went wrong.</p>
-                <ul class="mt-2 list-inside list-disc space-y-1">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
-        {{-- Statistics --}}
-        <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="rounded-[24px] border border-[#DCE7F0] bg-white p-5 sm:p-6">
-                <div class="flex items-center justify-between">
-                    <p class="text-sm font-medium text-slate-500">Total Doctors</p>
-                    <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-lg">🩺</span>
+        {{-- 3 KPI Cards (matches Screenshot 5) --}}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="dentra-card flex items-start justify-between p-6">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Total Doctors</p>
+                    <p class="mt-3 text-3xl font-bold text-dentra-ink tabular-nums">{{ number_format($summary['total'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Registered in this clinic</p>
                 </div>
-
-                <p class="mt-4 text-3xl font-bold tracking-tight text-[#263550]">
-                    {{ number_format($summary['total']) }}
-                </p>
-
-                <p class="mt-1 text-xs text-slate-400">Registered in this clinic</p>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <circle cx="12" cy="7" r="3" />
+                        <path stroke-linecap="round" d="M5 20a7 7 0 0 1 14 0" />
+                    </svg>
+                </span>
             </div>
 
-            <div class="rounded-[24px] border border-[#DCE7F0] bg-white p-5 sm:p-6">
-                <div class="flex items-center justify-between">
-                    <p class="text-sm font-medium text-slate-500">Active Doctors</p>
-                    <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 text-lg">✓</span>
+            <div class="dentra-card flex items-start justify-between p-6">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Active Doctors</p>
+                    <p class="mt-3 text-3xl font-bold text-[#24824E] tabular-nums">{{ number_format($summary['active'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Available doctor profiles</p>
                 </div>
-
-                <p class="mt-4 text-3xl font-bold tracking-tight text-emerald-600">
-                    {{ number_format($summary['active']) }}
-                </p>
-
-                <p class="mt-1 text-xs text-slate-400">Available doctor profiles</p>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-dentra-emeraldSoft text-[#24824E]" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" />
+                    </svg>
+                </span>
             </div>
 
-            <div class="rounded-[24px] border border-[#DCE7F0] bg-white p-5 sm:p-6">
-                <div class="flex items-center justify-between">
-                    <p class="text-sm font-medium text-slate-500">Inactive Doctors</p>
-                    <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-lg">—</span>
+            <div class="dentra-card flex items-start justify-between p-6">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Inactive Doctors</p>
+                    <p class="mt-3 text-3xl font-bold text-dentra-secondary tabular-nums">{{ number_format($summary['inactive'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Currently inactive</p>
                 </div>
-
-                <p class="mt-4 text-3xl font-bold tracking-tight text-slate-500">
-                    {{ number_format($summary['inactive']) }}
-                </p>
-
-                <p class="mt-1 text-xs text-slate-400">Currently inactive</p>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F1F4F8] text-[#5C6B7F]" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" d="M7 12h10" />
+                    </svg>
+                </span>
             </div>
-        </section>
+        </div>
 
-        {{-- Doctor Directory --}}
-        <section class="overflow-hidden rounded-[28px] border border-[#DCE7F0] bg-white">
-
-            <div class="border-b border-[#E8EEF4] p-5 sm:p-6">
+        {{-- Doctor Directory (matches Screenshot 5) --}}
+        <section aria-labelledby="doctors-directory-heading" class="dentra-card overflow-hidden">
+            <div class="border-b border-dentra-border p-5 sm:p-6">
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div>
-                        <h2 class="text-xl font-bold text-[#263550]">Doctor Directory</h2>
-                        <p class="mt-1 text-sm text-slate-500">
-                            Search and manage registered doctors.
-                        </p>
+                        <h2 id="doctors-directory-heading" class="text-base font-bold text-dentra-ink">Doctor Directory</h2>
+                        <p class="mt-0.5 text-xs text-dentra-muted">Search and manage registered doctors.</p>
                     </div>
 
-                    <form action="{{ route('clinic.doctors.index') }}"
-                          method="GET"
-                          class="flex flex-col gap-3 sm:flex-row">
+                    <form method="GET" action="{{ route('clinic.doctors.index') }}" class="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                        <div class="min-w-[220px]">
+                            <label for="doctor_search" class="sr-only">Search doctors by name, code, specialization, or email</label>
+                            <input id="doctor_search" type="search" name="search" value="{{ $search }}" placeholder="Search name, code, specialty..." class="dentra-input">
+                        </div>
 
-                        <input
-                            type="text"
-                            name="search"
-                            value="{{ $search }}"
-                            placeholder="Search name, code, specialty..."
-                            class="w-full rounded-xl border border-[#DCE7F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#263550] outline-none transition placeholder:text-slate-400 focus:border-[#5B9DF9] focus:ring-2 focus:ring-blue-100 sm:w-72"
-                        >
+                        <div>
+                            <label for="doctor_status_filter" class="sr-only">Filter doctors by status</label>
+                            <select id="doctor_status_filter" name="status" class="dentra-input">
+                                <option value="">All statuses</option>
+                                <option value="active" @selected($status === 'active')>Active</option>
+                                <option value="inactive" @selected($status === 'inactive')>Inactive</option>
+                            </select>
+                        </div>
 
-                        <select
-                            name="status"
-                            class="rounded-xl border border-[#DCE7F0] bg-[#F8FAFC] px-4 py-3 text-sm text-[#263550] outline-none focus:border-[#5B9DF9] focus:ring-2 focus:ring-blue-100">
-                            <option value="">All statuses</option>
-                            <option value="active" @selected($status === 'active')>Active</option>
-                            <option value="inactive" @selected($status === 'inactive')>Inactive</option>
-                        </select>
-
-                        <button type="submit"
-                                class="rounded-xl bg-[#263550] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#354767]">
-                            Search
-                        </button>
-
-                        @if ($search !== '' || $status !== '')
-                            <a href="{{ route('clinic.doctors.index') }}"
-                               class="rounded-xl border border-[#DCE7F0] px-4 py-3 text-center text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-                                Reset
-                            </a>
-                        @endif
+                        <div class="flex items-center gap-2">
+                            <button type="submit" class="dentra-btn-navy">Search</button>
+                            @if ($hasActiveFilter)
+                                <a href="{{ route('clinic.doctors.index') }}" class="dentra-btn-secondary">Reset</a>
+                            @endif
+                        </div>
                     </form>
                 </div>
             </div>
 
-            {{-- Table --}}
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[900px] text-left">
-                    <thead class="bg-[#F7F9FC]">
-                        <tr class="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-400">
-                            <th class="px-6 py-4">Doctor</th>
-                            <th class="px-6 py-4">Specialization</th>
-                            <th class="px-6 py-4">Branch</th>
-                            <th class="px-6 py-4">Contact</th>
-                            <th class="px-6 py-4">Status</th>
-                            <th class="px-6 py-4 text-right">Actions</th>
-                        </tr>
-                    </thead>
-
-                    <tbody class="divide-y divide-[#EDF1F5]">
-                        @forelse ($doctors as $doctor)
-                            <tr class="transition hover:bg-[#FAFCFF]">
-
-                                {{-- Doctor Identity --}}
-                                <td class="px-6 py-5">
-                                    <div class="flex items-center gap-3">
-                                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#EAF2FF] text-sm font-bold text-[#4789E8]">
-                                            {{ collect(explode(' ', trim($doctor->name)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
-                                        </div>
-
-                                        <div>
-                                            <a href="{{ route('clinic.doctors.show', $doctor) }}"
-                                               class="font-bold text-[#263550] transition hover:text-[#4789E8]">
-                                                {{ $doctor->name }}
-                                            </a>
-
-                                            <p class="mt-1 text-xs text-slate-400">
-                                                {{ $doctor->doctor_code }}
-                                            </p>
-                                        </div>
+            @if ($doctors->isNotEmpty())
+                <div class="divide-y divide-dentra-border md:hidden">
+                    @foreach ($doctors as $doctor)
+                        @php
+                            $initials = mb_strtoupper(mb_substr(trim($doctor->name ?? 'D'), 0, 2));
+                        @endphp
+                        <article class="space-y-3 p-4">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-dentra-pale text-xs font-bold text-dentra-blueDark">{{ $initials }}</span>
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-semibold text-dentra-ink">{{ $doctor->name }}</p>
+                                        <p class="text-xs text-dentra-muted tabular-nums">{{ $doctor->doctor_code }}</p>
                                     </div>
-                                </td>
+                                </div>
+                                <x-status-badge :status="$doctor->status" />
+                            </div>
+                            <p class="text-xs text-dentra-secondary">{{ $doctor->specialization ?: 'Not specified' }} · {{ $doctor->branch?->name ?? 'All branches' }}</p>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <a href="{{ route('clinic.doctors.show', $doctor) }}" class="inline-flex min-h-[40px] items-center rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink hover:bg-dentra-subtle">View</a>
+                                @canDent('doctors.manage')
+                                    <a href="{{ route('clinic.doctors.edit', $doctor) }}" class="dentra-btn-soft">Edit</a>
+                                    <form
+                                        method="POST"
+                                        action="{{ route('clinic.doctors.destroy', $doctor) }}"
+                                        data-confirm-title="Delete {{ $doctor->name }}?"
+                                        data-confirm-message="This deletes doctor profile {{ $doctor->doctor_code }} from {{ $tenant->name }}."
+                                        data-confirm-warning="If this doctor has existing appointments or records, consider setting their status to Inactive instead."
+                                        data-confirm-button="Delete Doctor"
+                                        data-confirm-tone="danger"
+                                    >
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="inline-flex min-h-[40px] items-center rounded-[12px] border border-[#F3CFD8] bg-white px-3.5 py-2 text-xs font-semibold text-[#C23B53] hover:bg-dentra-dangerSoft">Delete</button>
+                                    </form>
+                                @endcanDent
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
 
-                                {{-- Specialization --}}
-                                <td class="px-6 py-5">
-                                    <span class="text-sm font-medium text-slate-600">
-                                        {{ $doctor->specialization ?: 'General Dentist' }}
-                                    </span>
-
-                                    @if ($doctor->license_number)
-                                        <p class="mt-1 text-xs text-slate-400">
-                                            License: {{ $doctor->license_number }}
-                                        </p>
-                                    @endif
-                                </td>
-
-                                {{-- Branch --}}
-                                <td class="px-6 py-5 text-sm text-slate-600">
-                                    {{ $doctor->branch?->name ?? 'All / Unassigned' }}
-                                </td>
-
-                                {{-- Contact --}}
-                                <td class="px-6 py-5">
-                                    <p class="text-sm text-slate-600">
-                                        {{ $doctor->email ?: '—' }}
-                                    </p>
-
-                                    <p class="mt-1 text-xs text-slate-400">
-                                        {{ $doctor->phone ?: 'No phone' }}
-                                    </p>
-                                </td>
-
-                                {{-- Status --}}
-                                <td class="px-6 py-5">
-                                    @if ($doctor->status === 'active')
-                                        <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                                            Active
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-500">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-                                            Inactive
-                                        </span>
-                                    @endif
-                                </td>
-
-                                {{-- Actions --}}
-                                <td class="px-6 py-5">
-                                    <div class="flex items-center justify-end gap-2">
-
-                                        @if (auth()->user()->hasPermission('doctors.view', $tenant))
-                                            <a href="{{ route('clinic.doctors.show', $doctor) }}"
-                                               class="rounded-lg border border-[#DCE7F0] px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-blue-50 hover:text-[#4789E8]">
-                                                View
-                                            </a>
-                                        @endif
-
-                                        @if (auth()->user()->hasPermission('doctors.manage', $tenant))
-                                            <a href="{{ route('clinic.doctors.edit', $doctor) }}"
-                                               class="rounded-lg bg-[#EAF2FF] px-3 py-2 text-xs font-semibold text-[#4789E8] transition hover:bg-blue-100">
-                                                Edit
-                                            </a>
-
-                                            <form action="{{ route('clinic.doctors.destroy', $doctor) }}"
-                                                  method="POST"
-                                                  onsubmit="return confirm('Delete this doctor profile?')">
-                                                @csrf
-                                                @method('DELETE')
-
-                                                <button type="submit"
-                                                        class="rounded-lg border border-rose-100 px-3 py-2 text-xs font-semibold text-rose-500 transition hover:bg-rose-50">
-                                                    Delete
-                                                </button>
-                                            </form>
-                                        @endif
-
-                                    </div>
-                                </td>
+                <div class="hidden overflow-x-auto md:block">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr class="border-b border-dentra-border bg-dentra-subtle text-[11px] font-semibold uppercase tracking-[0.08em] text-dentra-muted">
+                                <th scope="col" class="px-6 py-4">Doctor</th>
+                                <th scope="col" class="px-6 py-4">Specialization</th>
+                                <th scope="col" class="px-6 py-4">Branch</th>
+                                <th scope="col" class="px-6 py-4">Contact</th>
+                                <th scope="col" class="px-6 py-4">Status</th>
+                                <th scope="col" class="px-6 py-4 text-right">Actions</th>
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="px-6 py-16 text-center">
-                                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F1F5F9] text-2xl">
-                                        🩺
-                                    </div>
-
-                                    <h3 class="mt-4 font-bold text-[#263550]">
-                                        No doctors found
-                                    </h3>
-
-                                    <p class="mt-2 text-sm text-slate-500">
-                                        @if ($search !== '' || $status !== '')
-                                            Try changing your search or filter.
-                                        @else
-                                            Add your first doctor to start building your clinic directory.
+                        </thead>
+                        <tbody class="divide-y divide-[#EEF3F8]">
+                            @foreach ($doctors as $doctor)
+                                @php
+                                    $initials = mb_strtoupper(mb_substr(trim($doctor->name ?? 'D'), 0, 2));
+                                @endphp
+                                <tr class="transition-colors hover:bg-[#F9FBFE]">
+                                    <td class="px-6 py-4 align-middle">
+                                        <div class="flex items-center gap-3">
+                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-dentra-pale text-xs font-bold text-dentra-blueDark">{{ $initials }}</span>
+                                            <div>
+                                                <a href="{{ route('clinic.doctors.show', $doctor) }}" class="font-semibold text-dentra-ink hover:text-dentra-blue hover:underline">{{ $doctor->name }}</a>
+                                                <p class="text-xs text-dentra-muted tabular-nums">{{ $doctor->doctor_code }}</p>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="px-6 py-4 align-middle text-dentra-secondary">{{ $doctor->specialization ?: 'Not specified' }}</td>
+                                    <td class="px-6 py-4 align-middle text-dentra-secondary">{{ $doctor->branch?->name ?? 'All branches' }}</td>
+                                    <td class="px-6 py-4 align-middle">
+                                        <p class="font-medium text-dentra-ink">{{ $doctor->phone ?: '—' }}</p>
+                                        @if ($doctor->email)
+                                            <p class="text-xs text-dentra-muted">{{ $doctor->email }}</p>
                                         @endif
-                                    </p>
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle">
+                                        <x-status-badge :status="$doctor->status" />
+                                    </td>
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle text-right">
+                                        <div class="inline-flex items-center justify-end gap-2">
+                                            <a href="{{ route('clinic.doctors.show', $doctor) }}" aria-label="View {{ $doctor->name }}" class="inline-flex min-h-[40px] items-center rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink hover:bg-dentra-subtle">View</a>
+                                            @canDent('doctors.manage')
+                                                <a href="{{ route('clinic.doctors.edit', $doctor) }}" aria-label="Edit {{ $doctor->name }}" class="dentra-btn-soft">Edit</a>
+                                                <form
+                                                    method="POST"
+                                                    action="{{ route('clinic.doctors.destroy', $doctor) }}"
+                                                    data-confirm-title="Delete {{ $doctor->name }}?"
+                                                    data-confirm-message="This deletes doctor profile {{ $doctor->doctor_code }} from {{ $tenant->name }}."
+                                                    data-confirm-warning="If this doctor has existing appointments or records, consider setting their status to Inactive instead."
+                                                    data-confirm-button="Delete Doctor"
+                                                    data-confirm-tone="danger"
+                                                >
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" aria-label="Delete {{ $doctor->name }}" class="inline-flex min-h-[40px] items-center rounded-[12px] border border-[#F3CFD8] bg-white px-3.5 py-2 text-xs font-semibold text-[#C23B53] hover:bg-dentra-dangerSoft">Delete</button>
+                                                </form>
+                                            @endcanDent
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
 
-                                    @if (
-                                        $search === '' &&
-                                        $status === '' &&
-                                        auth()->user()->hasPermission('doctors.manage', $tenant)
-                                    )
-                                        <a href="{{ route('clinic.doctors.create') }}"
-                                           class="mt-5 inline-flex rounded-xl bg-[#5B9DF9] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#4789E8]">
-                                            Add First Doctor
-                                        </a>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            {{-- Pagination --}}
-            @if ($doctors->hasPages())
-                <div class="border-t border-[#E8EEF4] px-5 py-4 sm:px-6">
-                    {{ $doctors->links() }}
+                @if ($doctors->hasPages())
+                    <div class="border-t border-dentra-border px-6 py-4">{{ $doctors->links() }}</div>
+                @endif
+            @else
+                <div class="p-12 text-center">
+                    <p class="text-base font-semibold text-dentra-ink">{{ $hasActiveFilter ? 'No doctors match these filters' : 'No doctors added yet' }}</p>
+                    <p class="mt-1 text-sm text-dentra-secondary">{{ $hasActiveFilter ? 'Clear your search or status filter to view all clinic doctors.' : 'Add a doctor profile to assign appointments and queue tickets.' }}</p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2.5">
+                        @if ($hasActiveFilter)
+                            <a href="{{ route('clinic.doctors.index') }}" class="dentra-btn-secondary">Reset filters</a>
+                        @endif
+                        @canDent('doctors.manage')
+                            <a href="{{ route('clinic.doctors.create') }}" class="dentra-btn-primary">Add Doctor</a>
+                        @endcanDent
+                    </div>
                 </div>
             @endif
-
         </section>
-    </main>
+    </div>
 </x-app-layout>

@@ -1,513 +1,287 @@
-<x-app-layout>
+<x-app-layout title="Appointments">
     @php
-        $statusStyles = [
-            'scheduled' => 'bg-[#EAF4FF] text-[#5B9DF9]',
-            'confirmed' => 'bg-[#F3EBFF] text-[#8B7CFF]',
-            'checked_in' => 'bg-[#E4F7F5] text-[#2BA89B]',
-            'completed' => 'bg-[#E9F9F0] text-[#43A96E]',
-            'cancelled' => 'bg-[#FCEBF0] text-[#D97791]',
-            'no_show' => 'bg-[#FFF4E4] text-[#D99A3D]',
-        ];
-
-        $statusLabels = [
-            'scheduled' => 'Scheduled',
-            'confirmed' => 'Confirmed',
-            'checked_in' => 'Checked In',
-            'completed' => 'Completed',
-            'cancelled' => 'Cancelled',
-            'no_show' => 'No Show',
-        ];
-
-        // Check-in is only offered to users who may create queue tickets.
-        $canCheckIn = auth()->user()->hasPermission('queues.create', $tenant);
-
-        $today = \Carbon\Carbon::now(
-            $tenant->timezone ?: config('app.timezone')
-        )->toDateString();
+        $user = auth()->user();
+        $canCreateQueue = $user->hasPermission('queues.create', $tenant);
+        $timezone = $tenant->timezone ?: config('app.timezone');
+        $todayClinic = \Carbon\Carbon::now($timezone)->toDateString();
+        $hasActiveFilter = ($search ?? '') !== '' || ($status ?? '') !== '' || ($date ?? '') !== '';
     @endphp
 
-    <div class="min-h-screen bg-[#EEF4F8]">
-        <main class="w-full max-w-none space-y-4 px-0 py-0">
+    <div class="space-y-6">
+        {{-- Airy Hero Banner (matches Screenshot 3) --}}
+        <section class="dentra-hero-card p-6 sm:p-9">
+            <div class="pointer-events-none absolute inset-y-0 right-0 w-[40%] overflow-hidden" aria-hidden="true">
+                <div class="absolute -right-14 -top-24 h-80 w-80 rounded-full bg-[#EAF4FF]/80"></div>
+                <div class="absolute right-14 top-10 h-48 w-48 rounded-full bg-[#F2F8FF]"></div>
+            </div>
 
-            {{-- HERO --}}
-            <section class="relative overflow-hidden rounded-[36px] border border-white/80 bg-white shadow-[0_18px_50px_rgba(52,75,98,0.07)]">
-                <div class="pointer-events-none absolute inset-0 overflow-hidden">
-                    <div class="absolute -right-20 -top-28 h-[420px] w-[420px] rounded-full bg-[#E8F4FF] opacity-80 blur-[2px]"></div>
-                    <div class="absolute right-[12%] top-[18%] h-[250px] w-[250px] rounded-full bg-[#F2F8FF]"></div>
-                    <div class="absolute bottom-[-140px] right-[26%] h-[260px] w-[260px] rounded-full bg-[#EDF7FF]"></div>
+            <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div class="max-w-xl">
+                    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-medium text-dentra-muted">
+                        <a href="{{ route('dashboard') }}" class="hover:text-dentra-blue">Clinic</a>
+                        <span aria-hidden="true">›</span>
+                        <span aria-current="page" class="font-semibold text-dentra-blue">Appointments</span>
+                    </nav>
+                    <p class="mt-3 text-xs font-medium text-dentra-muted">{{ $tenant->name }}</p>
+                    <h1 class="mt-0.5 text-3xl font-bold tracking-[-0.035em] text-dentra-ink sm:text-[40px]">Appointments</h1>
+                    <p class="mt-2 text-sm leading-6 text-dentra-secondary">
+                        Manage your clinic's appointment schedules, patient visits, and consultation times in one place.
+                    </p>
                 </div>
 
-                <div class="relative z-10 flex min-h-[310px] flex-col justify-between gap-10 px-7 py-8 sm:px-9 lg:flex-row lg:items-center lg:px-11 lg:py-10">
-                    <div class="max-w-[720px]">
-                        <div class="flex items-center gap-2 text-sm font-medium">
-                            <a href="{{ route('dashboard') }}"
-                               class="text-[#94A3B8] transition hover:text-[#5B9DF9]">
-                                Clinic
-                            </a>
+                @canDent('appointments.create')
+                    <a href="{{ route('clinic.appointments.create') }}" class="dentra-btn-primary w-full px-6 sm:w-auto">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14" />
+                        </svg>
+                        <span>New Appointment</span>
+                    </a>
+                @endcanDent
+            </div>
+        </section>
 
-                            <svg xmlns="http://www.w3.org/2000/svg"
-                                 class="h-4 w-4 text-[#B7C1CE]"
-                                 fill="none"
-                                 viewBox="0 0 24 24"
-                                 stroke="currentColor"
-                                 stroke-width="1.8">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/>
-                            </svg>
+        {{-- KPI Cards (matches Screenshot 3 with useful filtered metrics) --}}
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Total Appointments</p>
+                    <p class="mt-2 text-3xl font-bold text-dentra-ink tabular-nums">{{ number_format($statistics['total'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Matching current filters</p>
+                </div>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <rect x="4" y="5" width="16" height="15" rx="3" />
+                        <path stroke-linecap="round" d="M8 3v4M16 3v4M4 10h16" />
+                    </svg>
+                </span>
+            </div>
 
-                            <span class="text-[#5B9DF9]">Appointments</span>
-                        </div>
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Scheduled</p>
+                    <p class="mt-2 text-3xl font-bold text-dentra-ink tabular-nums">{{ number_format($statistics['scheduled'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Matching current filters</p>
+                </div>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <path stroke-linecap="round" d="M12 7v5l3 2" />
+                    </svg>
+                </span>
+            </div>
 
-                        <p class="mt-8 text-sm font-medium text-[#8090A5]">
-                            {{ $tenant->name }}
-                        </p>
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Confirmed</p>
+                    <p class="mt-2 text-3xl font-bold text-dentra-ink tabular-nums">{{ number_format($statistics['confirmed'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Matching current filters</p>
+                </div>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-[#F3EBFF] text-[#6E56CF]" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" d="M7 8h10M7 12h10M7 16h6" />
+                    </svg>
+                </span>
+            </div>
 
-                        <h1 class="mt-1 text-[42px] font-semibold leading-[1.05] tracking-[-0.045em] text-[#25324A] sm:text-[48px]">
-                            Appointments
-                        </h1>
+            <div class="dentra-card flex items-start justify-between p-5">
+                <div>
+                    <p class="text-xs font-medium text-dentra-secondary">Completed</p>
+                    <p class="mt-2 text-3xl font-bold text-dentra-ink tabular-nums">{{ number_format($statistics['completed'] ?? 0) }}</p>
+                    <p class="mt-1.5 text-xs text-dentra-muted">Matching current filters</p>
+                </div>
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-dentra-emeraldSoft text-[#24824E]" aria-hidden="true">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="m8.5 12.5 2.5 2.5 4.5-5" />
+                    </svg>
+                </span>
+            </div>
+        </div>
 
-                        <p class="mt-4 max-w-[650px] text-[15px] leading-7 text-[#8A99AC]">
-                            Manage your clinic's appointment schedules, patient visits,
-                            and consultation times in one place.
-                        </p>
-                    </div>
-
-                    <div class="relative flex shrink-0 items-center justify-end lg:min-w-[400px]">
-                        <div class="pointer-events-none absolute right-[110px] top-1/2 hidden -translate-y-1/2 lg:block">
-                            <div class="relative flex h-[190px] w-[190px] items-center justify-center rounded-full bg-[#EAF5FF]">
-                                <div class="absolute inset-[22px] rounded-full border border-[#D6EBFF]"></div>
-                                <div class="absolute inset-[42px] rounded-full bg-[#F5FAFF]"></div>
-
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="relative z-10 h-[72px] w-[72px] text-[#8EC3FF]"
-                                     viewBox="0 0 24 24"
-                                     fill="none"
-                                     stroke="currentColor"
-                                     stroke-width="1.5">
-                                    <rect x="3.5" y="5" width="17" height="16" rx="3"/>
-                                    <path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m8.5 15 2.2 2.2 4.8-4.8"/>
-                                </svg>
-
-                                <div class="absolute -right-1 top-5 flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#72B1FF] shadow-[0_8px_20px_rgba(91,157,249,0.15)]">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-4 w-4"
-                                         viewBox="0 0 24 24"
-                                         fill="currentColor">
-                                        <path d="M12 2l1.8 7.2L21 11l-7.2 1.8L12 20l-1.8-7.2L3 11l7.2-1.8L12 2z"/>
-                                    </svg>
-                                </div>
-                            </div>
-                        </div>
-
-                        @canDent('appointments.create')
-                            <a href="{{ route('clinic.appointments.create') }}"
-                               class="relative z-20 inline-flex items-center justify-center gap-2.5 rounded-[18px] bg-[#5B9DF9] px-6 py-4 text-sm font-semibold text-white shadow-[0_12px_28px_rgba(91,157,249,0.25)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#4E91F0] hover:shadow-[0_16px_32px_rgba(91,157,249,0.3)]">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="h-5 w-5"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor"
-                                     stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/>
-                                </svg>
-                                New Appointment
-                            </a>
-                        @endcanDent
+        {{-- Appointment Directory (matches Screenshot 4) --}}
+        <section aria-labelledby="appointments-directory-heading" class="dentra-card overflow-hidden">
+            <div class="border-b border-dentra-border p-5 sm:p-6">
+                <div class="flex items-center gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                            <rect x="4" y="5" width="16" height="15" rx="3" />
+                            <path stroke-linecap="round" d="M8 3v4M16 3v4M4 10h16" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 id="appointments-directory-heading" class="text-base font-bold text-dentra-ink">Appointment Directory</h2>
+                        <p class="text-xs text-dentra-muted">View and manage your clinic's appointment schedule.</p>
                     </div>
                 </div>
-            </section>
 
-            {{-- FLASH MESSAGES --}}
-            @if (session('success'))
-                <div class="mt-5 rounded-2xl border border-[#CDEEDB] bg-white px-5 py-4 text-sm font-medium text-[#319565] shadow-sm">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            @if (session('error'))
-                <div class="mt-5 rounded-2xl border border-[#F4D5DC] bg-white px-5 py-4 text-sm font-medium text-[#C45F78] shadow-sm">
-                    {{ session('error') }}
-                </div>
-            @endif
-
-            @if ($errors->any())
-                <div class="mt-5 rounded-2xl border border-[#F4D5DC] bg-white px-5 py-4 text-sm text-[#C45F78] shadow-sm">
-                    <p class="mb-2 font-semibold">Please check the following:</p>
-
-                    <ul class="list-inside list-disc space-y-1">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            {{-- STATISTICS --}}
-            <section class="mt-6">
-                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-
-                    {{-- TOTAL --}}
-                    <div class="group rounded-[28px] border border-[#DCE7F0] bg-white p-6 shadow-[0_12px_32px_rgba(52,75,98,0.045)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(52,75,98,0.08)]">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-[#8493A7]">Total Appointments</p>
-
-                                <p class="mt-3 text-[32px] font-semibold tracking-[-0.045em] text-[#263550]">
-                                    {{ $statistics['total'] ?? $appointments->total() }}
-                                </p>
-
-                                <p class="mt-1.5 text-xs text-[#A0ACBA]">
-                                    Matching current filters
-                                </p>
-                            </div>
-
-                            <div class="flex h-12 w-12 items-center justify-center rounded-[17px] bg-[#E8F3FF] text-[#5B9DF9] transition group-hover:scale-105">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="h-6 w-6"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor"
-                                     stroke-width="1.7">
-                                    <rect x="3.5" y="5" width="17" height="16" rx="2.5"/>
-                                    <path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17M8 14h3m-3 3h6"/>
-                                </svg>
-                            </div>
-                        </div>
+                <form method="GET" action="{{ route('clinic.appointments.index') }}" class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-12">
+                    <div class="md:col-span-5">
+                        <label for="appointment_search" class="sr-only">Search appointments by patient, number, or reason</label>
+                        <input
+                            id="appointment_search"
+                            type="search"
+                            name="search"
+                            value="{{ $search }}"
+                            placeholder="Search appointments..."
+                            class="dentra-input"
+                        >
                     </div>
 
-                    {{-- SHOWING --}}
-                    <div class="group rounded-[28px] border border-[#DCE7F0] bg-white p-6 shadow-[0_12px_32px_rgba(52,75,98,0.045)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(52,75,98,0.08)]">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-[#8493A7]">Showing</p>
-
-                                <p class="mt-3 text-[32px] font-semibold tracking-[-0.045em] text-[#263550]">
-                                    {{ $appointments->count() }}
-                                </p>
-
-                                <p class="mt-1.5 text-xs text-[#A0ACBA]">
-                                    Appointments on this page
-                                </p>
-                            </div>
-
-                            <div class="flex h-12 w-12 items-center justify-center rounded-[17px] bg-[#F3EBFF] text-[#8B7CFF] transition group-hover:scale-105">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="h-6 w-6"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor"
-                                     stroke-width="1.7">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 6h14M5 12h14M5 18h8"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>
-                                </svg>
-                            </div>
-                        </div>
+                    <div class="md:col-span-3">
+                        <label for="appointment_status_filter" class="sr-only">Filter by status</label>
+                        <select id="appointment_status_filter" name="status" class="dentra-input">
+                            <option value="">All statuses</option>
+                            @foreach (['scheduled' => 'Scheduled', 'confirmed' => 'Confirmed', 'checked_in' => 'Checked In', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'no_show' => 'No Show'] as $stVal => $stLabel)
+                                <option value="{{ $stVal }}" @selected($status === $stVal)>{{ $stLabel }}</option>
+                            @endforeach
+                        </select>
                     </div>
 
-                    {{-- SCHEDULED --}}
-                    <div class="group rounded-[28px] border border-[#DCE7F0] bg-white p-6 shadow-[0_12px_32px_rgba(52,75,98,0.045)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(52,75,98,0.08)]">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-[#8493A7]">Scheduled</p>
-
-                                <p class="mt-3 text-[32px] font-semibold tracking-[-0.045em] text-[#263550]">
-                                    {{ $statistics['scheduled'] ?? $appointments->getCollection()->where('status', 'scheduled')->count() }}
-                                </p>
-
-                                <p class="mt-1.5 text-xs text-[#A0ACBA]">
-                                    Matching current filters
-                                </p>
-                            </div>
-
-                            <div class="flex h-12 w-12 items-center justify-center rounded-[17px] bg-[#E8F3FF] text-[#5B9DF9] transition group-hover:scale-105">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="h-6 w-6"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor"
-                                     stroke-width="1.7">
-                                    <circle cx="12" cy="12" r="9"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
-                                </svg>
-                            </div>
-                        </div>
+                    <div class="md:col-span-2">
+                        <label for="appointment_date_filter" class="sr-only">Filter by appointment date</label>
+                        <input id="appointment_date_filter" type="date" name="date" value="{{ $date }}" class="dentra-input">
                     </div>
 
-                    {{-- COMPLETED --}}
-                    <div class="group rounded-[28px] border border-[#DCE7F0] bg-white p-6 shadow-[0_12px_32px_rgba(52,75,98,0.045)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_rgba(52,75,98,0.08)]">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <p class="text-sm font-medium text-[#8493A7]">Completed</p>
-
-                                <p class="mt-3 text-[32px] font-semibold tracking-[-0.045em] text-[#263550]">
-                                    {{ $statistics['completed'] ?? $appointments->getCollection()->where('status', 'completed')->count() }}
-                                </p>
-
-                                <p class="mt-1.5 text-xs text-[#A0ACBA]">
-                                    Matching current filters
-                                </p>
-                            </div>
-
-                            <div class="flex h-12 w-12 items-center justify-center rounded-[17px] bg-[#E9F9F0] text-[#3EB778] transition group-hover:scale-105">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="h-6 w-6"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor"
-                                     stroke-width="1.7">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4m5 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
-                                </svg>
-                            </div>
-                        </div>
+                    <div class="flex items-center gap-2 md:col-span-2">
+                        <button type="submit" class="dentra-btn-primary w-full">Filter</button>
+                        @if ($hasActiveFilter)
+                            <a href="{{ route('clinic.appointments.index') }}" class="dentra-btn-secondary">Reset</a>
+                        @endif
                     </div>
+                </form>
+            </div>
 
-                </div>
-            </section>
-
-            {{-- APPOINTMENT DIRECTORY --}}
-            <section class="mt-6 overflow-hidden rounded-[34px] border border-[#D8E4ED] bg-white shadow-[0_16px_42px_rgba(52,75,98,0.055)]">
-
-                {{-- DIRECTORY HEADER AND FILTERS --}}
-                <div class="px-6 py-7 sm:px-7 lg:px-8">
-                    <div class="flex flex-col gap-6 2xl:flex-row 2xl:items-center 2xl:justify-between">
-
-                        <div class="shrink-0">
-                            <div class="flex items-center gap-3">
-                                <div class="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#E8F3FF] text-[#5B9DF9]">
-                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                         class="h-5 w-5"
-                                         fill="none"
-                                         viewBox="0 0 24 24"
-                                         stroke="currentColor"
-                                         stroke-width="1.8">
-                                        <rect x="3.5" y="5" width="17" height="16" rx="2.5"/>
-                                        <path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/>
-                                    </svg>
-                                </div>
-
+            @if ($appointments->isNotEmpty())
+                <div class="divide-y divide-dentra-border md:hidden">
+                    @foreach ($appointments as $appointment)
+                        @php
+                            $canCheckIn = $canCreateQueue
+                                && in_array($appointment->status, ['scheduled', 'confirmed'], true)
+                                && $appointment->appointment_date?->toDateString() === $todayClinic
+                                && ($appointment->patient?->status === 'active');
+                        @endphp
+                        <article class="space-y-3 p-4">
+                            <div class="flex items-start justify-between gap-2">
                                 <div>
-                                    <h2 class="text-xl font-semibold tracking-[-0.025em] text-[#263550]">
-                                        Appointment Directory
-                                    </h2>
-
-                                    <p class="mt-1 text-sm text-[#8A99AC]">
-                                        View and manage your clinic's appointment schedule.
+                                    <p class="text-sm font-semibold text-dentra-ink">{{ $appointment->patient->full_name ?? 'Unknown patient' }}</p>
+                                    <p class="text-xs text-dentra-muted tabular-nums">
+                                        {{ $appointment->appointment_number }} · {{ $appointment->appointment_date?->format('d M Y') }} · {{ \Carbon\Carbon::parse($appointment->start_time)->format('H:i') }}
                                     </p>
                                 </div>
+                                <x-status-badge :status="$appointment->status" />
                             </div>
-                        </div>
-
-                        <form method="GET"
-                              action="{{ route('clinic.appointments.index') }}"
-                              class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,1fr)_auto] 2xl:w-[860px] 2xl:shrink-0">
-
-                            {{-- SEARCH --}}
-                            <div class="relative min-w-0 sm:col-span-2 xl:col-span-1">
-                                <svg xmlns="http://www.w3.org/2000/svg"
-                                     class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#A1AFBF]"
-                                     fill="none"
-                                     viewBox="0 0 24 24"
-                                     stroke="currentColor"
-                                     stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.35-4.35m1.35-5.15a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z"/>
-                                </svg>
-
-                                <input
-                                    type="text"
-                                    name="search"
-                                    value="{{ $search ?? '' }}"
-                                    placeholder="Search appointments..."
-                                    class="w-full rounded-[17px] border border-[#DCE6EE] bg-[#F8FAFC] py-3.5 pl-11 pr-4 text-sm font-medium text-[#263550] outline-none transition placeholder:text-[#A1AFBF] focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]"
-                                >
-                            </div>
-
-                            {{-- STATUS FILTER --}}
-                            <select
-                                name="status"
-                                aria-label="Filter by status"
-                                class="w-full rounded-[17px] border border-[#DCE6EE] bg-[#F8FAFC] px-4 py-3.5 text-sm font-medium text-[#5F6C7F] outline-none transition focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]">
-
-                                <option value="">All statuses</option>
-
-                                @foreach ($statusLabels as $value => $label)
-                                    <option value="{{ $value }}" @selected(($status ?? '') === $value)>
-                                        {{ $label }}
-                                    </option>
-                                @endforeach
-                            </select>
-
-                            {{-- DATE FILTER --}}
-                            <input
-                                type="date"
-                                name="date"
-                                value="{{ $date ?? '' }}"
-                                aria-label="Filter by appointment date"
-                                class="w-full rounded-[17px] border border-[#DCE6EE] bg-[#F8FAFC] px-4 py-3.5 text-sm font-medium text-[#5F6C7F] outline-none transition focus:border-[#9CC7FF] focus:bg-white focus:ring-4 focus:ring-[#EAF4FF]"
-                            >
-
-                            {{-- FILTER BUTTONS --}}
-                            <div class="flex gap-2">
-                                <button
-                                    type="submit"
-                                    class="inline-flex flex-1 items-center justify-center rounded-[14px] bg-[#5B9DF9] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#4E91F0]">
-                                    Filter
-                                </button>
-
-                                @if (($search ?? '') !== '' || ($status ?? '') !== '' || ($date ?? '') !== '')
-                                    <a href="{{ route('clinic.appointments.index') }}"
-                                       class="inline-flex items-center justify-center rounded-[14px] bg-[#F1F5F9] px-4 py-3 text-sm font-semibold text-[#718096] transition hover:bg-[#E5EBF0]">
-                                        Reset
-                                    </a>
+                            <p class="text-xs text-dentra-secondary">
+                                {{ $appointment->doctor?->name ?? 'No doctor assigned' }}@if ($appointment->doctor && $appointment->doctor->status !== 'active') (Inactive)@endif
+                                · {{ $appointment->service?->name ?? ($appointment->reason ?: 'General visit') }}
+                            </p>
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                @if ($canCheckIn)
+                                    <form method="POST" action="{{ route('clinic.appointments.check-in', $appointment) }}">
+                                        @csrf
+                                        <button type="submit" class="inline-flex min-h-[40px] items-center rounded-[12px] bg-dentra-teal px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#238F84]">Check In</button>
+                                    </form>
                                 @endif
+                                <a href="{{ route('clinic.appointments.show', $appointment) }}" class="inline-flex min-h-[40px] items-center rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink hover:bg-dentra-subtle">View</a>
+                                @canDent('appointments.update')
+                                    @if ($appointment->status !== 'checked_in')
+                                        <a href="{{ route('clinic.appointments.edit', $appointment) }}" class="dentra-btn-soft">Edit</a>
+                                    @endif
+                                @endcanDent
                             </div>
-                        </form>
-                    </div>
+                        </article>
+                    @endforeach
                 </div>
 
-                {{-- APPOINTMENT TABLE --}}
-                <div class="overflow-x-auto border-t border-[#E9EFF4]">
-                    <table class="w-full min-w-[1100px]">
-
+                <div class="hidden overflow-x-auto md:block">
+                    <table class="w-full text-left text-sm">
                         <thead>
-                            <tr class="bg-[#FAFCFD]">
-                                <th class="px-8 py-4 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Appointment
-                                </th>
-
-                                <th class="px-6 py-4 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Patient
-                                </th>
-
-                                <th class="px-6 py-4 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Date &amp; Time
-                                </th>
-
-                                <th class="px-6 py-4 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Branch / Doctor
-                                </th>
-
-                                <th class="px-6 py-4 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Status
-                                </th>
-
-                                <th class="px-8 py-4 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-[#91A0B2]">
-                                    Action
-                                </th>
+                            <tr class="border-b border-dentra-border bg-dentra-subtle text-[11px] font-semibold uppercase tracking-[0.08em] text-dentra-muted">
+                                <th scope="col" class="px-6 py-4">Appointment</th>
+                                <th scope="col" class="px-6 py-4">Patient</th>
+                                <th scope="col" class="px-6 py-4">Date & Time</th>
+                                <th scope="col" class="px-6 py-4">Branch / Doctor</th>
+                                <th scope="col" class="px-6 py-4">Status</th>
+                                <th scope="col" class="px-6 py-4 text-right">Action</th>
                             </tr>
                         </thead>
-
-                        <tbody class="divide-y divide-[#EDF2F6]">
-                            @forelse ($appointments as $appointment)
+                        <tbody class="divide-y divide-[#EEF3F8]">
+                            @foreach ($appointments as $appointment)
                                 @php
-                                    $patientName = trim(
-                                        ($appointment->patient->first_name ?? '') . ' ' .
-                                        ($appointment->patient->last_name ?? '')
-                                    );
+                                    $canCheckIn = $canCreateQueue
+                                        && in_array($appointment->status, ['scheduled', 'confirmed'], true)
+                                        && $appointment->appointment_date?->toDateString() === $todayClinic
+                                        && ($appointment->patient?->status === 'active');
                                 @endphp
-
-                                <tr class="group transition duration-150 hover:bg-[#FBFDFF]">
-
-                                    {{-- APPOINTMENT NUMBER --}}
-                                    <td class="px-8 py-5">
-                                        <div class="flex items-center gap-4">
-                                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-[#E8F3FF] text-[#5B9DF9]">
-                                                <svg xmlns="http://www.w3.org/2000/svg"
-                                                     class="h-5 w-5"
-                                                     fill="none"
-                                                     viewBox="0 0 24 24"
-                                                     stroke="currentColor"
-                                                     stroke-width="1.7">
-                                                    <rect x="3.5" y="5" width="17" height="16" rx="2.5"/>
-                                                    <path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/>
+                                <tr class="transition-colors hover:bg-[#F9FBFE]">
+                                    <td class="px-6 py-4 align-middle">
+                                        <div class="flex items-center gap-3">
+                                            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] bg-dentra-pale text-dentra-blue" aria-hidden="true">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                                    <rect x="4" y="5" width="16" height="15" rx="3" />
+                                                    <path stroke-linecap="round" d="M8 3v4M16 3v4M4 10h16" />
                                                 </svg>
-                                            </div>
-
-                                            <div class="min-w-0">
-                                                <a href="{{ route('clinic.appointments.show', $appointment) }}"
-                                                   class="block truncate text-sm font-semibold text-[#263550] transition hover:text-[#5B9DF9]">
-                                                    {{ $appointment->appointment_number }}
-                                                </a>
-
-                                                <p class="mt-1 max-w-[220px] truncate text-xs text-[#9BA8B7]">
-                                                    {{ $appointment->reason ?: 'General consultation' }}
+                                            </span>
+                                            <div>
+                                                <p class="font-semibold text-dentra-ink tabular-nums">{{ $appointment->appointment_number }}</p>
+                                                <p class="text-xs text-dentra-muted">
+                                                    {{ $appointment->service?->name ?? ($appointment->reason ?: 'General consultation') }}
+                                                    @if ($appointment->service && ! $appointment->service->is_active) (Inactive) @endif
                                                 </p>
                                             </div>
                                         </div>
                                     </td>
-
-                                    {{-- PATIENT --}}
-                                    <td class="px-6 py-5">
-                                        <p class="text-sm font-semibold text-[#263550]">
-                                            {{ $patientName ?: 'Unknown patient' }}
-                                        </p>
-
-                                        <p class="mt-1 text-xs text-[#9BA8B7]">
+                                    <td class="px-6 py-4 align-middle">
+                                        <p class="font-semibold text-dentra-ink">{{ $appointment->patient->full_name ?? 'Unknown patient' }}</p>
+                                        <p class="text-xs text-dentra-muted tabular-nums">
                                             {{ $appointment->patient->patient_number ?? '—' }}
+                                            @if ($appointment->patient && $appointment->patient->status !== 'active') · Inactive @endif
                                         </p>
                                     </td>
-
-                                    {{-- DATE AND TIME --}}
-                                    <td class="px-6 py-5">
-                                        <p class="text-sm font-medium text-[#5F6C7F]">
-                                            {{ $appointment->appointment_date->format('d M Y') }}
-                                        </p>
-
-                                        <p class="mt-1 text-xs text-[#9BA8B7]">
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle tabular-nums">
+                                        <p class="font-medium text-dentra-ink">{{ $appointment->appointment_date?->format('d M Y') }}</p>
+                                        <p class="text-xs text-dentra-muted">
                                             {{ \Carbon\Carbon::parse($appointment->start_time)->format('H:i') }}
-
-                                            @if ($appointment->end_time)
-                                                – {{ \Carbon\Carbon::parse($appointment->end_time)->format('H:i') }}
-                                            @endif
+                                            @if ($appointment->end_time) - {{ \Carbon\Carbon::parse($appointment->end_time)->format('H:i') }} @endif
                                         </p>
                                     </td>
-
-                                    {{-- BRANCH --}}
-                                    <td class="px-6 py-5">
-                                        <span class="text-sm text-[#5F6C7F]">
-                                            {{ $appointment->branch->name ?? 'Main branch' }}
-                                        </span>
-
-                                        <p class="mt-1 text-xs text-[#9BA8B7]">
-                                            {{ $appointment->doctor->name ?? 'No doctor assigned' }}
+                                    <td class="px-6 py-4 align-middle">
+                                        <p class="font-medium text-dentra-ink">{{ $appointment->branch?->name ?? 'Main branch' }}</p>
+                                        <p class="text-xs text-dentra-muted">
+                                            {{ $appointment->doctor?->name ?? 'No doctor assigned' }}
+                                            @if ($appointment->doctor && $appointment->doctor->status !== 'active') (Inactive) @endif
                                         </p>
                                     </td>
-
-                                    {{-- STATUS --}}
-                                    <td class="px-6 py-5">
-                                        <span class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold {{ $statusStyles[$appointment->status] ?? 'bg-[#F1F3F6] text-[#7C8595]' }}">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
-
-                                            {{ $statusLabels[$appointment->status] ?? ucfirst(str_replace('_', ' ', $appointment->status)) }}
-                                        </span>
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle">
+                                        <x-status-badge :status="$appointment->status" />
                                     </td>
-
-                                    {{-- ACTIONS --}}
-                                    <td class="px-8 py-5">
-                                        <div class="flex items-center justify-end gap-2">
-                                            <a href="{{ route('clinic.appointments.show', $appointment) }}"
-                                               class="inline-flex items-center justify-center rounded-[11px] border border-[#DCE6EE] bg-white px-3.5 py-2 text-xs font-semibold text-[#5F6C7F] transition hover:border-[#C9E1FB] hover:bg-[#F4F9FE] hover:text-[#5B9DF9]">
-                                                View
-                                            </a>
-
-                                            @if (
-                                                $canCheckIn
-                                                && in_array($appointment->status, ['scheduled', 'confirmed'], true)
-                                                && $appointment->appointment_date->toDateString() === $today
-                                            )
-                                                <form method="POST"
-                                                      action="{{ route('clinic.appointments.check-in', $appointment) }}">
+                                    <td class="whitespace-nowrap px-6 py-4 align-middle text-right">
+                                        <div class="inline-flex items-center justify-end gap-2">
+                                            @if ($canCheckIn)
+                                                <form method="POST" action="{{ route('clinic.appointments.check-in', $appointment) }}">
                                                     @csrf
-                                                    <button type="submit"
-                                                            class="inline-flex items-center justify-center rounded-[11px] bg-[#E4F7F5] px-3.5 py-2 text-xs font-semibold text-[#2BA89B] transition hover:bg-[#D5F0EC]">
+                                                    <button
+                                                        type="submit"
+                                                        aria-label="Check in {{ $appointment->patient->full_name ?? $appointment->appointment_number }}"
+                                                        class="inline-flex min-h-[40px] items-center rounded-[12px] bg-dentra-teal px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#238F84]"
+                                                    >
                                                         Check In
                                                     </button>
                                                 </form>
                                             @endif
-
+                                            <a
+                                                href="{{ route('clinic.appointments.show', $appointment) }}"
+                                                aria-label="View appointment {{ $appointment->appointment_number }}"
+                                                class="inline-flex min-h-[40px] items-center rounded-[12px] border border-dentra-borderStrong bg-white px-3.5 py-2 text-xs font-semibold text-dentra-ink hover:bg-dentra-subtle"
+                                            >
+                                                View
+                                            </a>
                                             @canDent('appointments.update')
                                                 @if ($appointment->status !== 'checked_in')
-                                                    <a href="{{ route('clinic.appointments.edit', $appointment) }}"
-                                                       class="inline-flex items-center justify-center rounded-[11px] bg-[#E8F3FF] px-3.5 py-2 text-xs font-semibold text-[#5B9DF9] transition hover:bg-[#DDEEFF]">
+                                                    <a
+                                                        href="{{ route('clinic.appointments.edit', $appointment) }}"
+                                                        aria-label="Edit appointment {{ $appointment->appointment_number }}"
+                                                        class="dentra-btn-soft"
+                                                    >
                                                         Edit
                                                     </a>
                                                 @endif
@@ -515,86 +289,37 @@
                                         </div>
                                     </td>
                                 </tr>
-
-                            @empty
-                                {{-- EMPTY STATE --}}
-                                <tr>
-                                    <td colspan="6" class="px-8 py-24">
-                                        <div class="mx-auto max-w-md text-center">
-                                            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-[21px] bg-[#EEF4F8] text-[#94A3B8]">
-                                                <svg xmlns="http://www.w3.org/2000/svg"
-                                                     class="h-7 w-7"
-                                                     fill="none"
-                                                     viewBox="0 0 24 24"
-                                                     stroke="currentColor"
-                                                     stroke-width="1.6">
-                                                    <rect x="3.5" y="5" width="17" height="16" rx="2.5"/>
-                                                    <path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/>
-                                                </svg>
-                                            </div>
-
-                                            <h3 class="mt-5 text-base font-semibold text-[#263550]">
-                                                No appointments found
-                                            </h3>
-
-                                            <p class="mt-2 text-sm leading-6 text-[#8A99AC]">
-                                                @if (($search ?? '') !== '' || ($status ?? '') !== '' || ($date ?? '') !== '')
-                                                    No appointments matched your current search or filters.
-                                                @else
-                                                    Your clinic does not have any appointments yet.
-                                                @endif
-                                            </p>
-
-                                            @if (($search ?? '') !== '' || ($status ?? '') !== '' || ($date ?? '') !== '')
-                                                <a href="{{ route('clinic.appointments.index') }}"
-                                                   class="mt-5 inline-flex rounded-[11px] bg-[#EEF3F7] px-4 py-2.5 text-sm font-semibold text-[#5F6C7F] transition hover:bg-[#E5EBF0]">
-                                                    Clear Filters
-                                                </a>
-                                            @elseif (auth()->user()->hasPermission('appointments.create', $tenant))
-                                                <a href="{{ route('clinic.appointments.create') }}"
-                                                   class="mt-5 inline-flex rounded-[11px] bg-[#5B9DF9] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#4E91F0]">
-                                                    Create First Appointment
-                                                </a>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforelse
+                            @endforeach
                         </tbody>
                     </table>
                 </div>
 
-                {{-- PAGINATION --}}
-                @if ($appointments->hasPages())
-                    <div class="border-t border-[#E7EDF2] bg-[#FCFDFE] px-6 py-5 sm:px-8">
-                        {{ $appointments->links() }}
-                    </div>
-                @endif
-
-                {{-- TABLE FOOTER --}}
-                <div class="flex flex-col gap-2 border-t border-[#E7EDF2] bg-white px-6 py-4 text-xs text-[#9BA8B7] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+                <div class="flex flex-col gap-3 border-t border-dentra-border px-6 py-4 text-xs text-dentra-muted sm:flex-row sm:items-center sm:justify-between">
                     <p>
-                        Showing
-                        <span class="font-semibold text-[#5F6C7F]">
-                            {{ $appointments->firstItem() ?? 0 }}
-                        </span>
-                        to
-                        <span class="font-semibold text-[#5F6C7F]">
-                            {{ $appointments->lastItem() ?? 0 }}
-                        </span>
-                        of
-                        <span class="font-semibold text-[#5F6C7F]">
-                            {{ $appointments->total() }}
-                        </span>
-                        appointments
+                        Showing <span class="font-semibold text-dentra-ink">{{ $appointments->firstItem() }}</span> to
+                        <span class="font-semibold text-dentra-ink">{{ $appointments->lastItem() }}</span> of
+                        <span class="font-semibold text-dentra-ink">{{ $appointments->total() }}</span> appointments
                     </p>
-
-                    <p>
-                        {{ $tenant->name }} · Appointment Management
-                    </p>
+                    <div>{{ $appointments->links() }}</div>
                 </div>
-            </section>
-
-        </main>
+            @else
+                <div class="p-12 text-center">
+                    <p class="text-base font-semibold text-dentra-ink">
+                        {{ $hasActiveFilter ? 'No appointments match these filters' : 'No appointments scheduled yet' }}
+                    </p>
+                    <p class="mt-1 text-sm text-dentra-secondary">
+                        {{ $hasActiveFilter ? 'Clear your search, status, or date filters to view all clinic appointments.' : 'Book your first appointment to coordinate doctor schedules and patient check-ins.' }}
+                    </p>
+                    <div class="mt-4 flex flex-wrap justify-center gap-2.5">
+                        @if ($hasActiveFilter)
+                            <a href="{{ route('clinic.appointments.index') }}" class="dentra-btn-secondary">Reset filters</a>
+                        @endif
+                        @canDent('appointments.create')
+                            <a href="{{ route('clinic.appointments.create') }}" class="dentra-btn-primary">New Appointment</a>
+                        @endcanDent
+                    </div>
+                </div>
+            @endif
+        </section>
     </div>
 </x-app-layout>

@@ -19,41 +19,57 @@
     ];
 
     $actionStyles = [
-        'call' => 'bg-[#E8F3FF] text-[#5B9DF9] hover:bg-[#DDEEFF]',
-        'recall' => 'bg-[#F3EBFF] text-[#8B7CFF] hover:bg-[#EBDFFF]',
-        'serve' => 'bg-[#E8F3FF] text-[#5B9DF9] hover:bg-[#DDEEFF]',
-        'complete' => 'bg-[#E9F9F0] text-[#43A96E] hover:bg-[#DCF3E6]',
-        'skip' => 'bg-[#FFF4E4] text-[#D99A3D] hover:bg-[#FFEBCF]',
-        'no_show' => 'border border-[#DCE6EE] bg-white text-[#718096] hover:bg-[#F8FAFC]',
-        'cancel' => 'border border-[#F4D5DC] bg-white text-[#D97791] hover:bg-[#FFF6F8]',
+        'call' => 'bg-dentra-blue text-white shadow-sm hover:bg-dentra-blueDark',
+        'serve' => 'bg-dentra-teal text-white shadow-sm hover:bg-[#238F84]',
+        'complete' => 'bg-dentra-emerald text-white shadow-sm hover:bg-[#258552]',
+        'recall' => 'bg-dentra-pale text-dentra-blueDark hover:bg-[#DCEEFF]',
+        'skip' => 'bg-dentra-amberSoft text-[#B87414] hover:bg-[#FDE8C8]',
+        'no_show' => 'border border-dentra-borderStrong bg-white text-dentra-secondary hover:bg-dentra-subtle',
+        'cancel' => 'border border-[#F3CFD8] bg-white text-[#C23B53] hover:bg-dentra-dangerSoft',
     ];
 
-    // Actions that ask the user for an optional reason before submitting.
     $actionsWithReason = ['skip', 'no_show', 'cancel'];
-
-    // Primary actions first, destructive actions last.
+    $permanentActions = ['no_show', 'cancel'];
     $actionOrder = ['call', 'serve', 'complete', 'recall', 'skip', 'no_show', 'cancel'];
 
     $availableActions = array_values(array_intersect(
         $actionOrder,
         $queueService->availableActions($queue->status)
     ));
+
+    $ticketPatientName = trim(($queue->patient->first_name ?? '') . ' ' . ($queue->patient->last_name ?? ''));
+    $ticketContext = 'Ticket ' . $queue->ticket_number . ($ticketPatientName !== '' ? ' (' . $ticketPatientName . ')' : '');
 @endphp
 
 @forelse ($availableActions as $action)
-    <form method="POST"
-          action="{{ route('clinic.queues.action', ['queue' => $queue, 'action' => $action]) }}"
-          @if (in_array($action, $actionsWithReason, true))
-              onsubmit="var r = prompt('Reason for {{ strtolower($actionLabels[$action]) }} (optional):'); if (r === null) { return false; } this.elements.reason.value = r; return true;"
-          @endif>
+    @php
+        $needsDialog = in_array($action, $actionsWithReason, true);
+        $isPermanent = in_array($action, $permanentActions, true);
+    @endphp
+    <form
+        method="POST"
+        action="{{ route('clinic.queues.action', ['queue' => $queue, 'action' => $action]) }}"
+        @if ($needsDialog)
+            data-confirm-title="{{ $actionLabels[$action] }} {{ $queue->ticket_number }}?"
+            data-confirm-message="{{ $ticketContext }} will move to {{ strtolower($actionLabels[$action]) }}."
+            data-confirm-warning="{{ $isPermanent ? 'This closes the ticket permanently. Cancelled appointment tickets return to their pre-check-in status.' : 'Skipped tickets can still be recalled later today.' }}"
+            data-confirm-button="{{ $actionLabels[$action] }}"
+            data-confirm-tone="{{ $isPermanent ? 'danger' : 'primary' }}"
+            data-confirm-reason="true"
+            data-confirm-reason-label="Reason for {{ strtolower($actionLabels[$action]) }} (optional)"
+        @endif
+    >
         @csrf
         <input type="hidden" name="reason" value="">
 
-        <button type="submit"
-                class="inline-flex items-center justify-center whitespace-nowrap rounded-[9px] px-3 py-2 text-[11px] font-semibold transition {{ $actionStyles[$action] }}">
+        <button
+            type="submit"
+            aria-label="{{ $actionLabels[$action] }} {{ $ticketContext }}"
+            class="inline-flex min-h-[40px] items-center justify-center whitespace-nowrap rounded-[12px] px-3.5 py-2 text-xs font-semibold transition-colors {{ $actionStyles[$action] }}"
+        >
             {{ $actionLabels[$action] }}
         </button>
     </form>
 @empty
-    <span class="text-[11px] font-medium text-[#A0ACBA]">No actions</span>
+    <span class="text-xs font-medium text-dentra-muted">No actions</span>
 @endforelse

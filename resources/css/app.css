@@ -1,3 +1,188 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* =========================================================
+   CROSS-DOCUMENT VIEW TRANSITIONS (Smooth MPA Navigation)
+========================================================= */
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(dentra-content) {
+    animation: 160ms cubic-bezier(0.4, 0, 1, 1) both dentraFadeOut;
+}
+
+::view-transition-new(dentra-content) {
+    animation: 240ms cubic-bezier(0.22, 1, 0.36, 1) both dentraFadeIn;
+}
+
+::view-transition-old(dentra-sidebar),
+::view-transition-new(dentra-sidebar),
+::view-transition-old(dentra-topbar),
+::view-transition-new(dentra-topbar) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+@keyframes dentraFadeOut {
+    from {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes dentraFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes dentraPageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@layer base {
+    :root {
+        --dentra-canvas: #F4F7FB;
+        --dentra-surface: #FFFFFF;
+        --dentra-subtle: #F8FAFD;
+        --dentra-border: #E6EEF6;
+        --dentra-border-strong: #D4E0EC;
+        --dentra-ink: #25324A;
+        --dentra-navy: #273047;
+        --dentra-secondary: #64748B;
+        --dentra-muted: #7E8DA3;
+        --dentra-primary: #5B9DF9;
+        --dentra-primary-hover: #4387E8;
+        --dentra-primary-soft: #EAF4FF;
+    }
+
+    html {
+        color: var(--dentra-ink);
+        background-color: var(--dentra-canvas);
+        scroll-behavior: smooth;
+    }
+
+    body {
+        font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+        color: var(--dentra-ink);
+        background-color: var(--dentra-canvas);
+    }
+
+    ::selection {
+        background-color: #DCEEFF;
+        color: #25324A;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+        outline: 2px solid var(--dentra-primary-hover);
+        outline-offset: 2px;
+    }
+
+    textarea {
+        field-sizing: content;
+    }
+}
+
+@layer components {
+    .dentra-page-enter {
+        animation: dentraPageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .dentra-progress-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 9999;
+        height: 2.5px;
+        width: 0;
+        background: linear-gradient(90deg, #5B9DF9 0%, #4387E8 100%);
+        opacity: 0;
+        pointer-events: none;
+        transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+    }
+
+    .dentra-progress-bar.is-active {
+        opacity: 1;
+    }
+
+    .dentra-card {
+        @apply rounded-[24px] border border-dentra-border bg-white shadow-card;
+    }
+
+    .dentra-hero-card {
+        @apply relative overflow-hidden rounded-[28px] border border-white bg-white shadow-card;
+    }
+
+    .dentra-input {
+        @apply block min-h-[44px] w-full rounded-[15px] border border-dentra-borderStrong bg-[#FAFBFD] px-4 py-2.5 text-sm text-dentra-ink placeholder:text-dentra-muted transition-colors focus:border-dentra-blue focus:bg-white focus:ring-4 focus:ring-dentra-pale;
+    }
+
+    .dentra-btn-primary {
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[15px] bg-dentra-blue px-5 py-2.5 text-sm font-semibold text-white shadow-blueGlow transition-all duration-150 hover:bg-dentra-blueDark hover:-translate-y-[1px] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .dentra-btn-navy {
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-dentra-navy px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:bg-[#1B2335] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .dentra-btn-secondary {
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] border border-dentra-borderStrong bg-white px-4 py-2.5 text-sm font-semibold text-dentra-ink transition-colors duration-150 hover:bg-dentra-subtle disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .dentra-btn-soft {
+        @apply inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-[12px] bg-dentra-pale px-3.5 py-2 text-xs font-semibold text-dentra-blueDark transition-colors duration-150 hover:bg-[#DCEEFF];
+    }
+
+    .dentra-btn-danger {
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] bg-dentra-danger px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-dentra-dangerHover disabled:cursor-not-allowed disabled:opacity-50;
+    }
+
+    .dentra-btn-danger-outline {
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[14px] border border-[#F3CFD8] bg-white px-4 py-2.5 text-sm font-semibold text-[#C23B53] transition-colors duration-150 hover:bg-dentra-dangerSoft disabled:cursor-not-allowed disabled:opacity-50;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+
+    .dentra-page-enter {
+        animation: none !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-property: color, background-color, border-color, opacity !important;
+        transition-duration: 120ms !important;
+    }
+}

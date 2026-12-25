@@ -1,149 +1,122 @@
-<x-app-layout>
-    <div class="min-h-screen bg-[#F4F7FB] px-4 py-8 sm:px-6 lg:px-10">
-        <div class="mx-auto max-w-5xl">
-
-            {{-- HEADER --}}
-            <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+<x-app-layout title="Dental Record #{{ $record->id }}">
+    <div class="mx-auto max-w-5xl space-y-6">
+        <section class="dentra-hero-card p-6 sm:p-8">
+            <div class="pointer-events-none absolute inset-y-0 right-0 w-[30%] overflow-hidden" aria-hidden="true">
+                <div class="absolute -right-16 -top-20 h-60 w-60 rounded-full bg-[#EAF4FF]/80"></div>
+                <div class="absolute right-8 top-8 h-36 w-36 rounded-full bg-[#F2F8FF]"></div>
+            </div>
+            <div class="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <p class="text-xs font-bold uppercase tracking-[0.25em] text-[#5B9DF9]">
-                        Patient Management
-                    </p>
-
-                    <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-[#263550]">
-                        Dental Record Details
-                    </h1>
-
-                    <p class="mt-2 text-sm text-slate-500">
-                        Detail pemeriksaan dan riwayat perawatan pasien.
+                    <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-dentra-blue">Clinical Management</p>
+                    <h1 class="mt-1.5 text-2xl font-bold tracking-[-0.03em] text-dentra-ink sm:text-3xl">Dental Record #{{ $record->id }}</h1>
+                    <p class="mt-1 text-sm text-dentra-secondary">
+                        {{ $record->patient?->full_name ?: 'Unknown patient' }}
+                        @if ($record->patient?->patient_number) (<span class="tabular-nums">{{ $record->patient->patient_number }}</span>) @endif
+                        @if ($record->examined_at) · Examined <span class="tabular-nums">{{ $record->examined_at->format('d M Y, H:i') }}</span> @endif
                     </p>
                 </div>
 
-                <a href="{{ route('clinic.dental-records.index') }}"
-                   class="inline-flex items-center justify-center rounded-2xl border border-[#DCE7F0] bg-white px-5 py-3 text-sm font-semibold text-[#263550] transition hover:bg-slate-50">
-                    ← Back to Records
-                </a>
-            </div>
-
-            {{-- PATIENT & DOCTOR --}}
-            <section class="mb-6 rounded-[28px] border border-[#DCE7F0] bg-white p-6 shadow-sm sm:p-8">
-                <h2 class="mb-5 text-lg font-bold text-[#263550]">
-                    Patient Information
-                </h2>
-
-                <div class="grid gap-5 sm:grid-cols-2">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Patient Name
-                        </p>
-                        <p class="mt-2 text-base font-bold text-[#263550]">
-                            {{ $record->patient?->first_name ?? '-' }}
-                            {{ $record->patient?->last_name ?? '' }}
-                        </p>
-                        <p class="mt-1 text-sm text-slate-500">
-                            {{ $record->patient?->patient_number ?? '-' }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Examining Doctor
-                        </p>
-                        <p class="mt-2 text-base font-bold text-[#263550]">
-                            {{ $record->doctor?->name ?? '-' }}
-                        </p>
-                        <p class="mt-1 text-sm text-slate-500">
-                            {{ $record->doctor?->specialization ?? 'No specialization listed' }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Examination Date
-                        </p>
-                        <p class="mt-2 text-sm font-semibold text-[#263550]">
-                            {{ $record->examined_at ? \Carbon\Carbon::parse($record->examined_at)->format('d M Y, H:i') : '-' }}
-                        </p>
-                    </div>
-
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Related Appointment
-                        </p>
-                        <p class="mt-2 text-sm font-semibold text-[#263550]">
-                            {{ $record->appointment_id ? 'Appointment #' . $record->appointment_id : 'No linked appointment' }}
-                        </p>
-                    </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    @canDent('dental_records.update')
+                        <a href="{{ route('clinic.dental-records.edit', $record) }}" class="dentra-btn-primary">Edit Dental Record</a>
+                    @endcanDent
+                    <a href="{{ route('clinic.dental-records.index') }}" class="dentra-btn-secondary">Back to Records</a>
                 </div>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            <section class="dentra-card p-6 lg:col-span-4">
+                <h2 class="text-base font-bold text-dentra-ink">Visit Metadata</h2>
+                <dl class="mt-4 divide-y divide-[#EEF3F8] text-sm">
+                    <div class="flex flex-col gap-1 py-3">
+                        <dt class="text-xs font-medium text-dentra-muted">Patient</dt>
+                        <dd class="font-semibold text-dentra-ink">
+                            @canDent('patients.view')
+                                @if ($record->patient)
+                                    <a href="{{ route('clinic.patients.show', $record->patient) }}" class="text-dentra-blueDark hover:underline">{{ $record->patient->full_name }}</a>
+                                @else
+                                    Unknown patient
+                                @endif
+                            @else
+                                {{ $record->patient?->full_name ?: 'Unknown patient' }}
+                            @endcanDent
+                            @if ($record->patient?->patient_number)
+                                <span class="block text-xs font-normal text-dentra-muted tabular-nums">{{ $record->patient->patient_number }}</span>
+                            @endif
+                        </dd>
+                    </div>
+                    <div class="flex flex-col gap-1 py-3">
+                        <dt class="text-xs font-medium text-dentra-muted">Attending Doctor</dt>
+                        <dd class="font-medium text-dentra-ink">
+                            {{ $record->doctor?->name ?? 'Unassigned' }}
+                            @if ($record->doctor && $record->doctor->status !== 'active')
+                                <x-status-badge status="inactive" class="ml-1.5" />
+                            @endif
+                        </dd>
+                    </div>
+                    @if ($record->appointment)
+                        <div class="flex flex-col gap-1 py-3">
+                            <dt class="text-xs font-medium text-dentra-muted">Linked Appointment</dt>
+                            <dd class="font-medium text-dentra-ink tabular-nums">
+                                @canDent('appointments.view')
+                                    <a href="{{ route('clinic.appointments.show', $record->appointment) }}" class="font-semibold text-dentra-blueDark hover:underline">
+                                        {{ $record->appointment->appointment_number ?: 'Appointment #' . $record->appointment->id }}
+                                    </a>
+                                @else
+                                    {{ $record->appointment->appointment_number ?: 'Appointment #' . $record->appointment->id }}
+                                @endcanDent
+                                @if ($record->appointment->appointment_date)
+                                    <span class="block text-xs font-normal text-dentra-muted">{{ $record->appointment->appointment_date->format('d M Y') }}</span>
+                                @endif
+                            </dd>
+                        </div>
+                    @endif
+                    <div class="flex flex-col gap-1 py-3">
+                        <dt class="text-xs font-medium text-dentra-muted">Examined At</dt>
+                        <dd class="font-medium text-dentra-ink tabular-nums">{{ $record->examined_at?->format('d M Y, H:i') ?? '—' }}</dd>
+                    </div>
+                    <div class="flex flex-col gap-1 py-3">
+                        <dt class="text-xs font-medium text-dentra-muted">Recommended Next Visit</dt>
+                        <dd class="font-medium text-dentra-ink tabular-nums">{{ $record->next_visit_at?->format('d M Y') ?? 'Not scheduled' }}</dd>
+                    </div>
+                    <div class="flex flex-col gap-1 py-3">
+                        <dt class="text-xs font-medium text-dentra-muted">Recorded By</dt>
+                        <dd class="font-medium text-dentra-ink">{{ $record->creator?->name ?? 'System' }}</dd>
+                    </div>
+                </dl>
+
+                <p class="mt-4 rounded-[16px] border border-dentra-border bg-dentra-subtle p-3.5 text-xs text-dentra-secondary">
+                    Clinical records are retained permanently and cannot be deleted.
+                </p>
             </section>
 
-            {{-- CLINICAL DETAILS --}}
-            <section class="rounded-[28px] border border-[#DCE7F0] bg-white p-6 shadow-sm sm:p-8">
-                <h2 class="mb-6 text-lg font-bold text-[#263550]">
-                    Clinical Examination
-                </h2>
+            <section class="dentra-card p-6 lg:col-span-8">
+                <h2 class="text-base font-bold text-dentra-ink">Clinical Documentation</h2>
 
-                <div class="space-y-6">
+                <dl class="mt-5 space-y-5 text-sm">
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Chief Complaint
-                        </p>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $record->chief_complaint ?: 'No complaint recorded.' }}</p>
+                        <dt class="text-xs font-semibold uppercase tracking-[0.08em] text-dentra-muted">Chief Complaint</dt>
+                        <dd class="mt-1.5 whitespace-pre-line rounded-[18px] bg-dentra-subtle p-4 text-dentra-ink">{{ $record->chief_complaint ?: 'No chief complaint recorded.' }}</dd>
                     </div>
-
-                    <div class="border-t border-[#EDF2F7] pt-5">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Diagnosis
-                        </p>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $record->diagnosis ?: 'No diagnosis recorded.' }}</p>
+                    <div>
+                        <dt class="text-xs font-semibold uppercase tracking-[0.08em] text-dentra-muted">Diagnosis</dt>
+                        <dd class="mt-1.5 whitespace-pre-line rounded-[18px] bg-dentra-subtle p-4 text-dentra-ink">{{ $record->diagnosis ?: 'No diagnosis recorded.' }}</dd>
                     </div>
-
-                    <div class="border-t border-[#EDF2F7] pt-5">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Treatment / Procedure
-                        </p>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $record->treatment ?: 'No treatment recorded.' }}</p>
+                    <div>
+                        <dt class="text-xs font-semibold uppercase tracking-[0.08em] text-dentra-muted">Treatment Performed</dt>
+                        <dd class="mt-1.5 whitespace-pre-line rounded-[18px] bg-dentra-subtle p-4 text-dentra-ink">{{ $record->treatment ?: 'No treatment recorded.' }}</dd>
                     </div>
-
-                    <div class="border-t border-[#EDF2F7] pt-5">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Prescription
-                        </p>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $record->prescription ?: 'No prescription recorded.' }}</p>
+                    <div>
+                        <dt class="text-xs font-semibold uppercase tracking-[0.08em] text-dentra-muted">Prescription</dt>
+                        <dd class="mt-1.5 whitespace-pre-line rounded-[18px] bg-dentra-subtle p-4 text-dentra-ink">{{ $record->prescription ?: 'No prescription recorded.' }}</dd>
                     </div>
-
-                    <div class="border-t border-[#EDF2F7] pt-5">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Clinical Notes
-                        </p>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-7 text-slate-700">{{ $record->clinical_notes ?: 'No additional notes.' }}</p>
+                    <div>
+                        <dt class="text-xs font-semibold uppercase tracking-[0.08em] text-dentra-muted">Clinical Notes</dt>
+                        <dd class="mt-1.5 whitespace-pre-line rounded-[18px] bg-dentra-subtle p-4 text-dentra-ink">{{ $record->clinical_notes ?: 'No additional notes recorded.' }}</dd>
                     </div>
-
-                    <div class="border-t border-[#EDF2F7] pt-5">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                            Recommended Next Visit
-                        </p>
-                        <p class="mt-2 text-sm font-semibold text-[#263550]">
-                            {{ $record->next_visit_at ? \Carbon\Carbon::parse($record->next_visit_at)->format('d M Y') : 'Not scheduled' }}
-                        </p>
-                    </div>
-                </div>
+                </dl>
             </section>
-
-            {{-- ACTIONS --}}
-            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                <a href="{{ route('clinic.dental-records.index') }}"
-                   class="inline-flex justify-center rounded-xl border border-[#DCE7F0] bg-white px-6 py-3 text-sm font-semibold text-[#263550] hover:bg-slate-50">
-                    Back
-                </a>
-
-                @can('dental_records.update')
-                    <a href="{{ route('clinic.dental-records.edit', $record) }}"
-                       class="inline-flex justify-center rounded-xl bg-[#5B9DF9] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#4388EB]">
-                        Edit Dental Record →
-                    </a>
-                @endcan
-            </div>
-
         </div>
     </div>
 </x-app-layout>
